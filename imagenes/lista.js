@@ -21,5 +21,8 @@ window.IMAGENES_ROMPECABEZAS = [
   { archivo: 'prohibido-botar-basura.png',  nombre: 'prohibido botar basura', piezas: 12 },
   { archivo: 'tractor-azul.png',            nombre: 'tractor azul',           piezas: 12 },
   { archivo: 'tractor-con-carro.png',       nombre: 'tractor con carro',      piezas: 12 },
-  { archivo: 'forestin-en-el-bosque.png',   nombre: 'Forestín en el bosque',  piezas: 12 }
+  { archivo: 'forestin-en-el-bosque.png',   nombre: 'Forestín en el bosque',  piezas: 12 },
+  { archivo: 'tractor-azul-con-animales.png',   nombre: 'tractor azul con animales', piezas: 12 },
+  { archivo: 'chile-se-prepara-incendios.png',  nombre: 'Chile se prepara',          piezas: 12 },
+  { archivo: 'senales-de-transito-semaforo.png', nombre: 'señales de tránsito con semáforo', piezas: 12 }
 ];
