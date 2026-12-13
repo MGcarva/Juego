@@ -689,7 +689,11 @@ table.datos td.num { text-align: right; font-variant-numeric: tabular-nums; }
 <div id="tooltip" hidden></div>
 
 <!-- Lista de imágenes para los rompecabezas (opcional; se edita en imagenes/lista.js) -->
-<script src="imagenes/lista.js"></script>
+<script>
+  // Se pide la lista siempre nueva (?v=hora): así, al agregar imágenes, aparecen con solo recargar
+  // la página, sin esperar a que el navegador o GitHub Pages olviden la copia guardada.
+  document.write('<script src="imagenes/lista.js?v=' + Date.now() + '"><\/script>');
+</script>
 <script>
 'use strict';
 /* =====================================================================
