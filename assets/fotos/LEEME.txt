@@ -1,0 +1,9 @@
+CARPETA PARA FOTOS PROPIAS
+
+Puedes guardar aquí fotos reales (su vaso, su cama trampolín, su columpio...).
+Luego, en Modo adulto → Símbolos → abre el símbolo y escribe la ruta, por ejemplo:
+
+  assets/fotos/vaso-azul.jpg
+
+Otra opción, más simple en la tablet: usa el botón "Subir foto o pictograma"
+del mismo panel; la foto queda guardada dentro del navegador (no en esta carpeta).

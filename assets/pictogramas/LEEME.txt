@@ -1,0 +1,30 @@
+CARPETA PARA PICTOGRAMAS (ARASAAC u otros)
+
+Si guardas aquí un archivo PNG con el nombre (id) del símbolo, el tablero lo usa
+automáticamente en lugar del emoji. Ejemplos:
+
+  quiero.png   mas.png      terminado.png  ayuda.png
+  comer.png    tomar.png    saltar.png     abrazo.png
+  no.png       me_duele.png si.png         pausa.png
+  bano.png     dormir.png   columpio.png   jugar.png
+  musica.png   salir.png    contento.png   enojado.png
+  triste.png   asustado.png cansado.png
+
+Página "Quiero hacer":
+  tele.png     tablet.png   leer.png       bailar.png
+  super.png    plaza.png    pasear_auto.png casa.png
+  girar.png    cojines.png  pelota.png     bicicleta.png
+  pintar.png   piscina.png  cosquillas.png tranquilo.png
+  agua.png     leche.png    galleta.png    fruta.png
+  pan.png      helado.png   mama.png       papa.png
+  (Para mamá y papá funciona mejor una foto real: súbela desde el panel.)
+
+Tarjetas de agenda:
+  ag_despertar.png  ag_vestirse.png  ag_desayuno.png  ag_dientes.png
+  ag_colegio.png    ag_pausa_mov.png ag_almuerzo.png  ag_agua.png
+  ag_jugar.png      ag_terapia.png   ag_parque.png    ag_auto.png
+  ag_once.png       ag_bano.png      ag_banarse.png   ag_cena.png
+  ag_dormir.png     ag_musica.png
+
+Usa minúsculas, sin tildes ni espacios. Ver README.md para la atribución
+obligatoria de ARASAAC (licencia CC BY-NC-SA).
