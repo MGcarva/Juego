@@ -127,6 +127,7 @@ español en *Ajustes → Accesibilidad → Texto a voz* (Android) y elígela en
        - Tractor azul con animales
        - Chile se prepara (incendios)
        - Señales de tránsito con semáforo
+       - El abecedario
 
        El tablero respeta la forma de la imagen sin recortarla: las verticales quedan en 4 filas × 3 columnas y las horizontales o cuadradas en 3 × 4.
     2. **Dibujos de emoji:** perro, gato, león, auto, tren, manzana, mariposa, cohete, pez, casa.

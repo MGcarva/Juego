@@ -24,5 +24,6 @@ window.IMAGENES_ROMPECABEZAS = [
   { archivo: 'forestin-en-el-bosque.png',   nombre: 'Forestín en el bosque',  piezas: 12 },
   { archivo: 'tractor-azul-con-animales.png',   nombre: 'tractor azul con animales', piezas: 12 },
   { archivo: 'chile-se-prepara-incendios.png',  nombre: 'Chile se prepara',          piezas: 12 },
-  { archivo: 'senales-de-transito-semaforo.png', nombre: 'señales de tránsito con semáforo', piezas: 12 }
+  { archivo: 'senales-de-transito-semaforo.png', nombre: 'señales de tránsito con semáforo', piezas: 12 },
+  { archivo: 'abc.jpg',                         nombre: 'el abecedario',             piezas: 12 }
 ];
