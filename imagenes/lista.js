@@ -27,3 +27,23 @@ window.IMAGENES_ROMPECABEZAS = [
   { archivo: 'senales-de-transito-semaforo.png', nombre: 'señales de tránsito con semáforo', piezas: 12 },
   { archivo: 'abc.jpg',                         nombre: 'el abecedario',             piezas: 12 }
 ];
+
+/* =====================================================================
+   Dibujos para el juego de COLOREAR (carpeta imagenes/colorear)
+   ---------------------------------------------------------------------
+   Deben ser líneas negras sobre fondo blanco, con las zonas bien cerradas
+   (si una línea tiene un hueco, el color se "escapa" a la zona vecina).
+   Para agregar uno: copia el archivo a imagenes/colorear y agrega una línea:
+          { archivo: 'mi-dibujo.png', nombre: 'mi dibujo' },
+   - nombre: lo que dice la voz al elegirlo y al terminar.
+   ===================================================================== */
+window.IMAGENES_COLOREAR = [
+  { archivo: 'tractor-en-el-campo.png',  nombre: 'tractor en el campo' },
+  { archivo: 'tractor-con-fardos.png',   nombre: 'tractor con fardos' },
+  { archivo: 'rayo-mcqueen-rayo.png',    nombre: 'Rayo McQueen' },
+  { archivo: 'amigos-de-cars.png',       nombre: 'amigos de Cars' },
+  { archivo: 'cars.png',                 nombre: 'Cars' },
+  { archivo: 'senales-de-transito.png',  nombre: 'señales de tránsito' },
+  { archivo: 'tractor-azul.png',         nombre: 'tractor azul' },
+  { archivo: 'ministerio-de-salud.png',  nombre: 'Ministerio de Salud' }
+];

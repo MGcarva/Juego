@@ -8,11 +8,12 @@ con un niño de 6 años, autista y no verbal. Funciona **sin internet**, y
 
 | Archivo | Para qué sirve |
 |---|---|
-| `index.html` | Tablero, página "Quiero hacer", agenda visual, 6 juegos (emociones, figuras, ¿qué sigue?, letras, sumas y restas, rompecabezas), recordatorios de agua y comida, registro y resumen. Es un solo archivo. |
+| `index.html` | Tablero, página "Quiero hacer", agenda visual, 7 juegos (emociones, figuras, ¿qué sigue?, letras, sumas y restas, rompecabezas, colorear), recordatorios de agua y comida, registro y resumen. Es un solo archivo. |
 | `material-imprimible.pdf` | 14 hojas tamaño carta: tablero de 8, tablero completo, "Quiero hacer", tarjetas recortables, agenda, juego de sombras, hoja de registro y guía para la familia y el colegio. |
 | `assets/pictogramas/` | Aquí van los pictogramas ARASAAC (u otros) para reemplazar los emoji. |
 | `assets/fotos/` | Fotos propias (opcional). |
 | `imagenes/` | Imágenes para los rompecabezas y su lista `lista.js` (ver "Agregar imágenes a los rompecabezas"). |
+| `imagenes/colorear/` | Dibujos para colorear (líneas negras sobre blanco), también listados en `imagenes/lista.js`. |
 
 ### Agregar imágenes a los rompecabezas
 
@@ -26,6 +27,16 @@ con un niño de 6 años, autista y no verbal. Funciona **sin internet**, y
 3. Guarda y recarga la página. Para quitar una imagen, borra su línea.
 
 Si un nombre no coincide con el archivo, el juego avisa cuál falta en vez de quedarse en blanco.
+
+### Agregar dibujos para colorear
+
+1. El dibujo tiene que ser de **líneas negras sobre fondo blanco**, con las zonas bien cerradas: si una línea tiene un hueco, el color se "escapa" a la zona del lado.
+2. Copia el archivo a `imagenes/colorear/` y agrega una línea en `imagenes/lista.js`, dentro de `IMAGENES_COLOREAR`:
+   ```js
+   { archivo: 'mi-dibujo.png', nombre: 'mi dibujo' },
+   ```
+3. Lo más simple es mandarle las imágenes a Claude: las limpia (sin grises ni manchitas, con un marco que cierra las zonas del borde) y las agrega. Las imágenes a color también se pueden convertir en dibujo para colorear, aunque quedan con menos detalle.
+
 Al copiar el paquete a otra tablet, copia también la carpeta `imagenes/` junto a `index.html`.
 
 Las imágenes de esta carpeta (logos del Gobierno de Chile, afiches de CONAF, señales de la profe
@@ -118,6 +129,13 @@ español en *Ajustes → Accesibilidad → Texto a voz* (Android) y elígela en
     - Al tocar la cuenta, la voz la lee.
     - Niveles: sumas hasta 5, sumas hasta 10, restas hasta 5, restas hasta 10, y sumas y restas mezcladas.
     - El resultado y las opciones nunca pasan del máximo del nivel.
+  - **Colorear:** se elige un dibujo tocando su miniatura, después un color, y se toca una parte del dibujo: se pinta toda la zona encerrada por líneas (no hace falta pintar con precisión). Las líneas negras nunca se pintan.
+    - Al elegir un color, la voz dice su nombre ("azul"), y al pintar suena un tono suave.
+    - 🧽 pinta de blanco (borrar una zona). **↶ Deshacer** quita lo último (hasta 6 veces). **🗑 En blanco** deja el dibujo como nuevo.
+    - **✔ Terminé** suena la melodía de felicitación, la voz dice "¡Qué lindo!" y queda en el registro. **💾 Guardar** descarga el dibujo pintado como imagen.
+    - Si cambia de dibujo y vuelve, lo pintado sigue ahí mientras la página esté abierta. Al cerrarla se pierde (guárdalo antes con 💾).
+    - Dibujos: tractor en el campo, tractor con fardos, Rayo McQueen, amigos de Cars, y en blanco y negro: Cars, señales de tránsito, tractor azul y Ministerio de Salud.
+    - Funciona desde internet (https://mgcarva.github.io/Juego/). Si se abre `index.html` como archivo, el navegador no deja pintar y el juego lo avisa.
   - **Rompecabezas:** se elige una imagen tocando su miniatura. Las imágenes vienen de tres lugares:
     1. **Carpeta `imagenes/`** (aparecen primero), cada una de **12 piezas**:
        - Forestín

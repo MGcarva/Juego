@@ -556,6 +556,25 @@ table.datos td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .palabras-modelo .boton { min-height: var(--toque); font-size: 1.1rem; }
 .palabras-modelo .emoji, .letras-acciones .emoji { font-family: var(--emoji); }
 
+/* Colorear */
+.tarjeta-juego[data-abrir-juego="colorear"] { border-color: var(--actividades-borde, #8A6D00); }
+.colorear { display: flex; gap: 14px; align-items: flex-start; }
+.colorear-paleta { flex: none; display: grid; grid-template-columns: repeat(3, var(--toque)); gap: 8px; }
+.color-boton {
+  width: var(--toque); height: var(--toque); padding: 0; cursor: pointer; border-radius: 50%;
+  border: 3px solid #1B1B1B; background: var(--c); touch-action: manipulation;
+  display: flex; align-items: center; justify-content: center; font-family: var(--emoji); font-size: 28px;
+}
+.color-boton[aria-pressed="true"] { outline: 6px solid var(--foco); outline-offset: 3px; }
+.colorear-hoja { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.lienzo-colorear {
+  display: block; max-width: 100%; width: auto; height: auto;
+  border: 4px solid #1B1B1B; border-radius: 8px; background: #FFFFFF; cursor: pointer; touch-action: manipulation;
+}
+.colorear-acciones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.colorear-acciones .boton { min-height: var(--toque); font-size: 1.15rem; }
+.mini-imagen.linea img { object-fit: contain; background: #FFFFFF; }
+
 /* Rompecabezas */
 .nivel-fijo { font-weight: 800; font-size: 1.1rem; padding: 0 10px; }
 .rompe-imagenes { display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 10px; margin-bottom: 6px; }
@@ -594,6 +613,8 @@ table.datos td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .zonas-sombra, .bandeja-caras { grid-template-columns: repeat(var(--n3, 3), 1fr); gap: 8px; }
   .juego-encabezado .txt-largo, .letras-acciones .txt-largo { display: none; }
   .menu-juegos { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .colorear { flex-direction: column; align-items: stretch; }
+  .colorear-paleta { grid-template-columns: repeat(auto-fill, var(--toque)); justify-content: center; }
   .tarjeta-juego { min-height: 130px; padding: 10px; }
   .tarjeta-juego .icono-juego { font-size: 50px; height: 60px; }
   .tarjeta-juego .icono-juego svg { width: 60px; height: 60px; }
@@ -805,7 +826,8 @@ const JUEGOS = [
   { id: 'patrones',     nombre: '¿Qué sigue?',    desc: 'Completa la serie',        icono: '🔁' },
   { id: 'letras',       nombre: 'Letras',         desc: 'Escribe y escucha',        icono: '🔤' },
   { id: 'numeros',      nombre: 'Sumas y restas', desc: 'Solo con números',         icono: '➕' },
-  { id: 'rompecabezas', nombre: 'Rompecabezas',   desc: 'Arma la imagen',           icono: '🧩' }
+  { id: 'rompecabezas', nombre: 'Rompecabezas',   desc: 'Arma la imagen',           icono: '🧩' },
+  { id: 'colorear',     nombre: 'Colorear',       desc: 'Toca para pintar',         icono: '🖍️' }
 ];
 /* Niveles de cada juego: [valor, texto del botón, texto extra que se oculta en celular]. */
 const NIVELES_JUEGO = {
@@ -2857,6 +2879,225 @@ function intentarRompe(idPieza, idLugar) {
   return correcto;
 }
 
+/* ---------- 10b.5b Colorear: elige un color y toca una zona del dibujo ----------
+   Los dibujos están en imagenes/colorear/ (líneas negras sobre blanco, sin grises) y se listan en
+   imagenes/lista.js (IMAGENES_COLOREAR). Al tocar, se pinta toda la zona encerrada por líneas
+   ("balde de pintura"): no hace falta precisión con el dedo. Las líneas nunca se pintan. */
+const COLORES_PINTAR = [
+  { id: 'rojo', c: '#E53935' }, { id: 'naranjo', c: '#FB8C00' }, { id: 'amarillo', c: '#FDD835' },
+  { id: 'verde', c: '#43A047' }, { id: 'verde claro', c: '#9CCC65' }, { id: 'celeste', c: '#4FC3F7' },
+  { id: 'azul', c: '#1E66D0' }, { id: 'morado', c: '#8E24AA' }, { id: 'rosado', c: '#F48FB1' },
+  { id: 'café', c: '#8D6E63' }, { id: 'piel', c: '#F5C6A0' }, { id: 'gris', c: '#9E9E9E' },
+  { id: 'borrar', c: '#FFFFFF', emoji: '🧽' }
+];
+const MAX_DESHACER = 6;
+const col = {
+  imagen: null,        // id del dibujo elegido
+  color: 'rojo',
+  lienzo: null,        // <canvas> que se conserva entre redibujos
+  lineas: null,        // Uint8Array: 1 = pixel de línea (no se pinta)
+  ancho: 0, alto: 0,
+  dibujos: {},         // lo pintado en cada dibujo durante esta visita: id → Uint32Array
+  historial: [],       // copias para deshacer
+  toques: 0,           // zonas pintadas en este dibujo
+  error: '', cargando: false
+};
+function imagenesColorear() {
+  const lista = Array.isArray(window.IMAGENES_COLOREAR) ? window.IMAGENES_COLOREAR : [];
+  return lista.filter(x => x && typeof x.archivo === 'string' && x.archivo.trim()).map(x => ({
+    id: x.archivo.trim(),
+    etiqueta: String(x.nombre || x.archivo.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ')),
+    archivo: 'imagenes/colorear/' + encodeURI(x.archivo.trim())
+  }));
+}
+const opcionColorear = () => imagenesColorear().find(x => x.id === col.imagen) || imagenesColorear()[0] || null;
+/** Color "#RRGGBB" → número de 32 bits tal como queda en memoria (RGBA, little-endian). */
+const colorU32 = hex => (255 << 24 | parseInt(hex.slice(5, 7), 16) << 16 | parseInt(hex.slice(3, 5), 16) << 8 | parseInt(hex.slice(1, 3), 16)) >>> 0;
+
+/** Guarda lo pintado del dibujo actual, para no perderlo al cambiar de dibujo. */
+function guardarDibujoActual() {
+  if (!col.lienzo || !col.imagen || col.error) return;
+  const ctx = col.lienzo.getContext('2d');
+  col.dibujos[col.imagen] = new Uint32Array(ctx.getImageData(0, 0, col.ancho, col.alto).data.buffer.slice(0));
+}
+/** Carga un dibujo: lo pasa a blanco y negro puro y marca qué pixeles son línea. */
+function cargarColorear(op, desdeCero) {
+  col.imagen = op.id; col.historial = []; col.toques = 0; col.error = ''; col.cargando = true;
+  const img = new Image();
+  img.onload = () => {
+    if (col.imagen !== op.id) return;
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.className = 'lienzo-colorear';
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Dibujo para colorear: ' + op.etiqueta);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0);
+    let datos;
+    try { datos = ctx.getImageData(0, 0, c.width, c.height); }
+    catch (_) {
+      // Abierto como archivo (file://): el navegador no deja leer la imagen.
+      col.error = 'archivo'; col.cargando = false; col.lienzo = null; renderJuego(); return;
+    }
+    const px = new Uint32Array(datos.data.buffer);
+    const lineas = new Uint8Array(px.length);
+    const NEGRO = colorU32('#1B1B1B'), BLANCO = colorU32('#FFFFFF');
+    for (let i = 0; i < px.length; i++) {
+      const r = px[i] & 255, g = (px[i] >> 8) & 255, b = (px[i] >> 16) & 255;
+      const linea = r + g + b < 384;
+      lineas[i] = linea ? 1 : 0;
+      px[i] = linea ? NEGRO : BLANCO;
+    }
+    const previo = !desdeCero && col.dibujos[op.id];
+    if (previo && previo.length === px.length) px.set(previo);
+    ctx.putImageData(datos, 0, 0);
+    Object.assign(col, { lienzo: c, lineas, ancho: c.width, alto: c.height, cargando: false });
+    renderJuego();
+  };
+  img.onerror = () => { if (col.imagen === op.id) { col.error = 'falta'; col.cargando = false; col.lienzo = null; renderJuego(); } };
+  img.src = op.archivo;
+}
+function nuevoColorear() {
+  const op = opcionColorear();
+  if (!op) { col.error = 'vacia'; return; }
+  if (col.imagen === op.id && col.lienzo) delete col.dibujos[op.id];
+  cargarColorear(op, true);
+}
+/** Pinta la zona encerrada que contiene el punto (x, y). Devuelve true si cambió algo. */
+function pintarZona(x, y) {
+  if (!col.lienzo) return false;
+  const { ancho: w, alto: h, lineas } = col;
+  x = Math.round(x); y = Math.round(y);
+  if (x < 0 || y < 0 || x >= w || y >= h) return false;
+  // Si tocó justo una línea, busca la zona más cercana (hasta 8 pixeles).
+  if (lineas[y * w + x]) {
+    let mejor = null;
+    for (let r = 1; r <= 8 && !mejor; r++)
+      for (let dy = -r; dy <= r && !mejor; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if (xx >= 0 && yy >= 0 && xx < w && yy < h && !lineas[yy * w + xx]) { mejor = [xx, yy]; break; }
+        }
+    if (!mejor) return false;
+    [x, y] = mejor;
+  }
+  const ctx = col.lienzo.getContext('2d', { willReadFrequently: true });
+  const datos = ctx.getImageData(0, 0, w, h);
+  const px = new Uint32Array(datos.data.buffer);
+  const nuevo = colorU32(COLORES_PINTAR.find(c => c.id === col.color).c);
+  const viejo = px[y * w + x];
+  if (viejo === nuevo) return false;
+  col.historial.push(px.slice());
+  if (col.historial.length > MAX_DESHACER) col.historial.shift();
+  // Relleno por líneas horizontales (rápido y sin recursión).
+  const pila = [x, y];
+  while (pila.length) {
+    const py = pila.pop(), pxx = pila.pop();
+    const base = py * w;
+    if (lineas[base + pxx] || px[base + pxx] !== viejo) continue;
+    let iz = pxx; while (iz > 0 && !lineas[base + iz - 1] && px[base + iz - 1] === viejo) iz--;
+    let de = pxx; while (de < w - 1 && !lineas[base + de + 1] && px[base + de + 1] === viejo) de++;
+    for (let xx = iz; xx <= de; xx++) {
+      px[base + xx] = nuevo;
+      if (py > 0) { const j = base - w + xx; if (!lineas[j] && px[j] === viejo) pila.push(xx, py - 1); }
+      if (py < h - 1) { const j = base + w + xx; if (!lineas[j] && px[j] === viejo) pila.push(xx, py + 1); }
+    }
+  }
+  ctx.putImageData(datos, 0, 0);
+  col.toques++;
+  return true;
+}
+function deshacerColorear() {
+  if (!col.lienzo || !col.historial.length) return;
+  const ctx = col.lienzo.getContext('2d', { willReadFrequently: true });
+  const datos = ctx.getImageData(0, 0, col.ancho, col.alto);
+  new Uint32Array(datos.data.buffer).set(col.historial.pop());
+  ctx.putImageData(datos, 0, 0);
+  col.toques = Math.max(0, col.toques - 1);
+}
+function htmlColorear() {
+  const lista = imagenesColorear();
+  if (!lista.length) return '<p class="juego-instruccion">No hay dibujos. Agrégalos en imagenes/lista.js (IMAGENES_COLOREAR).</p>';
+  const op = opcionColorear();
+  const miniaturas = lista.map(x => `<button class="mini-imagen linea" data-colorear-img="${escaparHTML(x.id)}" aria-pressed="${x.id === op.id}" aria-label="${escaparHTML(x.etiqueta)}">
+      <img src="${escaparHTML(x.archivo)}" alt="" draggable="false"></button>`).join('');
+  const paleta = COLORES_PINTAR.map(c => `<button class="color-boton" data-color="${escaparHTML(c.id)}" style="--c:${c.c}"
+      aria-pressed="${c.id === col.color}" aria-label="${escaparHTML(c.id)}">${c.emoji ? `<span aria-hidden="true">${c.emoji}</span>` : ''}</button>`).join('');
+  let hoja;
+  if (col.error === 'archivo') hoja = `<p class="juego-instruccion">Para colorear, abre la página desde internet:
+      <b>https://mgcarva.github.io/Juego/</b>. Abierta como archivo, el navegador no deja pintar los dibujos.</p>`;
+  else if (col.error === 'falta') hoja = `<p class="juego-instruccion">No se encontró el archivo <b>${escaparHTML(decodeURI(op.archivo))}</b>.
+      Revisa que esté en la carpeta “imagenes/colorear” y que el nombre en imagenes/lista.js sea igual.</p>`;
+  else if (!col.lienzo) hoja = '<p class="juego-instruccion">Preparando el dibujo…</p>';
+  else hoja = `<div id="lugar-lienzo"></div>
+      <div class="colorear-acciones">
+        <button class="boton" data-colorear="deshacer" ${col.historial.length ? '' : 'disabled'}>↶ Deshacer</button>
+        <button class="boton primario" data-colorear="listo" ${col.toques ? '' : 'disabled'}>✔ Terminé</button>
+        <button class="boton" data-colorear="guardar" aria-label="Guardar el dibujo en el dispositivo">💾<span class="txt-largo"> Guardar</span></button>
+      </div>`;
+  return `<p class="juego-instruccion">Elige un color y toca una parte del dibujo para pintarla.</p>
+    <div class="rompe-imagenes" role="group" aria-label="Dibujos">${miniaturas}</div>
+    <div class="colorear">
+      <div class="colorear-paleta" role="group" aria-label="Colores">${paleta}</div>
+      <div class="colorear-hoja">${hoja}</div>
+    </div>`;
+}
+/** Después de dibujar el HTML, vuelve a poner el mismo <canvas> (así no se pierde lo pintado). */
+function montarLienzo() {
+  const lugar = $('#lugar-lienzo');
+  if (!lugar || !col.lienzo) return;
+  lugar.replaceWith(col.lienzo);
+  // Alto máximo = lo que queda de pantalla bajo el dibujo, dejando a la vista los botones de abajo.
+  const c = col.lienzo, acciones = $('#vista-juegos .colorear-acciones');
+  c.style.maxHeight = '';
+  const libre = innerHeight - c.getBoundingClientRect().top - (acciones ? acciones.offsetHeight + 22 : 16);
+  c.style.maxHeight = Math.max(220, Math.floor(libre)) + 'px';
+}
+function accionColorear(btn) {
+  const d = btn.dataset;
+  if (d.color) {
+    col.color = d.color;
+    hablar(d.color === 'borrar' ? 'borrar' : d.color);
+    return;
+  }
+  if (d.colorearImg) {
+    const op = imagenesColorear().find(x => x.id === d.colorearImg);
+    if (!op || op.id === col.imagen) return;
+    guardarDibujoActual();
+    col.lienzo = null;
+    cargarColorear(op, false);
+    hablar(op.etiqueta);
+    return;
+  }
+  switch (d.colorear) {
+    case 'deshacer': deshacerColorear(); break;
+    case 'listo': {
+      const op = opcionColorear();
+      registrarFin('colorear', `${op.etiqueta} (${col.toques} zonas pintadas)`);
+      sonido('fin');
+      if (config.sonidosJuegos === false) hablar('¡Qué lindo! ' + op.etiqueta);
+      else setTimeout(() => hablar('¡Qué lindo! ' + op.etiqueta), 1000);
+      break;
+    }
+    case 'guardar': {
+      if (!col.lienzo) return;
+      const a = document.createElement('a');
+      a.href = col.lienzo.toDataURL('image/png');
+      a.download = 'dibujo-' + col.imagen.replace(/\.[^.]+$/, '') + '-' + new Date().toISOString().slice(0, 10) + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      break;
+    }
+  }
+}
+/** Toque sobre el dibujo: convierte la posición en pantalla a pixeles del dibujo y pinta. */
+function tocarLienzo(e) {
+  const c = col.lienzo, r = c.getBoundingClientRect();
+  const borde = 4;   // grosor del borde del canvas (CSS)
+  const x = (e.clientX - r.left - borde) * col.ancho / (r.width - 2 * borde);
+  const y = (e.clientY - r.top - borde) * col.alto / (r.height - 2 * borde);
+  if (pintarZona(x, y)) { sonido('poner'); renderJuego(); }
+}
+
 /* ---------- 10b.6 Tabla de juegos: cada uno sabe crearse, dibujarse y responder ---------- */
 const J = {
   emociones: { nuevo: () => nuevoEmparejar('emociones'), listo: () => !!emp.emociones, html: () => htmlEmparejar('emociones'),
@@ -2866,7 +3107,8 @@ const J = {
   patrones: { nuevo: nuevoPatron, listo: () => pat.serie.length > 0, html: htmlPatron, opcion: elegirPatron },
   numeros: { nuevo: nuevaCuenta, listo: () => num.opciones.length > 0, html: htmlCuenta, opcion: elegirNumero },
   letras: { nuevo: () => { letras.texto = ''; }, listo: () => true, html: htmlLetras },
-  rompecabezas: { nuevo: nuevoRompe, listo: () => rompe.piezas.length > 0, html: htmlRompe, soltar: intentarRompe }
+  rompecabezas: { nuevo: nuevoRompe, listo: () => rompe.piezas.length > 0, html: htmlRompe, soltar: intentarRompe },
+  colorear: { nuevo: nuevoColorear, listo: () => !!(col.lienzo || col.cargando || col.error), html: htmlColorear }
 };
 
 function renderJuego() {
@@ -2888,9 +3130,12 @@ function renderJuego() {
     <div class="juego-encabezado">
       <button class="boton" data-volver aria-label="Volver a los juegos">◀<span class="txt-largo"> Juegos</span></button>
       <h2>${escaparHTML(titulo)}</h2>${niveles}
-      ${a === 'letras' ? '' : '<button class="boton" data-juego="nuevo" aria-label="Otra vez">↺<span class="txt-largo"> Otra vez</span></button>'}
+      ${a === 'letras' ? '' : a === 'colorear'
+        ? '<button class="boton" data-juego="nuevo" aria-label="Empezar de nuevo, dibujo en blanco">🗑<span class="txt-largo"> En blanco</span></button>'
+        : '<button class="boton" data-juego="nuevo" aria-label="Otra vez">↺<span class="txt-largo"> Otra vez</span></button>'}
     </div>
     <div class="juego-cuerpo juego-${a}">${J[a].html()}</div>`;
+  if (a === 'colorear') montarLienzo();
   const escrito = $('#vista-juegos .letras-escritas');
   if (escrito) escrito.scrollTop = escrito.scrollHeight;   // siempre a la vista lo último que escribió
   if (a === 'rompecabezas') {
@@ -2949,6 +3194,7 @@ function conectarJuego() {
   };
   vj.addEventListener('pointerup', terminar);
   vj.addEventListener('pointercancel', terminar);
+  vj.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('lienzo-colorear')) tocarLienzo(e); });
   vj.addEventListener('contextmenu', e => { if (e.target.closest('[data-carta], .tecla-letra')) e.preventDefault(); });
   vj.addEventListener('click', e => {
     const btn = e.target.closest('button');
@@ -2976,6 +3222,7 @@ function conectarJuego() {
     if (d.opcion !== undefined && J[a].opcion) { J[a].opcion(d.opcion); renderJuego(); reenfocar(btn); return; }
     if (d.num === 'decir') { hablar(textoCuenta(num.a, num.op, num.b) + (num.resuelto ? ' es ' + num.r : '')); return; }
     if (a === 'letras' && (d.letra || d.letras || d.palabra !== undefined)) { accionLetras(btn); renderJuego(); reenfocar(btn); return; }
+    if (a === 'colorear' && (d.color || d.colorearImg || d.colorear)) { accionColorear(btn); renderJuego(); reenfocar(btn); return; }
     if (d.rompeImg) { rompe.imagen = d.rompeImg; juegos.seleccion = null; nuevoRompe(); renderJuego(); reenfocar(btn); return; }
     if (d.rompe === 'pista') { rompe.pista = !rompe.pista; renderJuego(); reenfocar(btn); }
   });
@@ -2983,7 +3230,7 @@ function conectarJuego() {
   let espera = null;
   addEventListener('resize', () => {
     clearTimeout(espera);
-    espera = setTimeout(() => { rompe.ajuste = 0; if (estado.vista === 'juegos' && juegos.actual === 'rompecabezas') renderJuego(); }, 200);
+    espera = setTimeout(() => { rompe.ajuste = 0; if (estado.vista === 'juegos' && (juegos.actual === 'rompecabezas' || juegos.actual === 'colorear')) renderJuego(); }, 200);
   });
 }
 
@@ -3302,6 +3549,7 @@ function generarTextoResumen() {
   const otros = JUEGOS.filter(g => g.id !== 'emociones' && j.porJuego[g.id]).map(g => {
     const o = j.porJuego[g.id];
     if (g.id === 'letras') return `Letras: ${o.fin} lecturas${o.intentos ? `, copió bien ${o.correctos}/${o.intentos} palabras` : ''}`;
+    if (g.id === 'colorear') return `Colorear: ${o.fin} dibujos terminados`;
     return `${g.nombre}: ${o.fin} completados, aciertos ${o.correctos}/${o.intentos} (${pct(o.correctos, o.intentos)}%)`;
   });
   if (otros.length) L.push('Otros juegos: ' + otros.join('; ') + '.');
@@ -3598,7 +3846,7 @@ async function iniciar() {
 
 /* Acceso para pruebas automáticas (no envía nada a ninguna parte). */
 window.TeComunico = { get config() { return config; }, get registro() { return registro; }, estado, mostrarVista, mostrarPanel, generarCSV, generarTextoResumen,
-  juegos: { estado: juegos, pat, num, letras, rompe, emp, abrirJuego, sonidosHechos } };
+  juegos: { estado: juegos, pat, num, letras, rompe, emp, col, abrirJuego, sonidosHechos, pintarZona } };
 
 iniciar();
 </script>
