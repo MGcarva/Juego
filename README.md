@@ -105,7 +105,11 @@ español en *Ajustes → Accesibilidad → Texto a voz* (Android) y elígela en
     - Cada letra que toca aparece arriba y la voz dice su nombre ("eme", "a").
     - **🔊 Leer** lee en voz alta lo que escribió.
     - Se pueden escribir hasta **100 letras** (los espacios cuentan). Con un texto largo la letra se achica para que el teclado siga a la vista.
-    - **Idiomas:** arriba hay botones Español, English, Português y Русский. Cambian el abecedario (en ruso aparece el alfabeto cirílico), el nombre que la voz dice de cada letra y la voz de 🔊 Leer. Las palabras para copiar salen solo en español. Si el dispositivo no tiene voz en ese idioma, aparece un aviso: se instala en los ajustes de texto a voz del dispositivo. En el registro, lo escrito en otro idioma aparece con el código delante, por ejemplo `[EN] DOG`.
+    - **Idiomas:** arriba hay botones Español, English, Português y Русский. Él escribe en español y, al tocar 🔊 Leer, la voz lo dice traducido al idioma elegido (CASA → "house" en inglés, "дом" en ruso). La traducción también aparece en pantalla. Cada letra que toca se dice con su nombre en ese idioma (B = "bee" en inglés).
+    - La traducción funciona sin internet, con un diccionario incluido de unas 330 palabras y frases para niños: comida, animales, colores, números, familia, cuerpo, juguetes, lugares y lo que está en el tablero. Se traduce palabra por palabra o por frases conocidas ("tengo hambre" → "I'm hungry"), así que en frases largas el orden puede quedar raro (PERRO AZUL → "dog blue").
+    - Si una palabra no está en el diccionario, se dice tal cual y abajo aparece "Sin traducción: …". Puedes agregarla en Modo adulto → Ajustes → Juegos → Traducciones propias, una por línea: `zapallo = pumpkin | abóbora | тыква`.
+    - En ruso hay un botón extra para cambiar al teclado cirílico (АБВ) y escribir directamente en ruso.
+    - Si el dispositivo no tiene voz en ese idioma, aparece un aviso: se instala en los ajustes de texto a voz del dispositivo. En el registro queda, por ejemplo, `[EN] CASA → house`.
     - También hay botones para espacio, borrar una letra, borrar todo y cambiar a minúsculas.
     - **Palabras para copiar:** abajo hay palabras con dibujo (MAMÁ, SOL, CASA…). Al tocar una,
       queda arriba como modelo. Si la copia bien y toca Leer, la voz la dice con su tilde y "¡Muy bien!".

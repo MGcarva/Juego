@@ -546,6 +546,9 @@ table.datos td.num { text-align: right; font-variant-numeric: tabular-nums; }
 }
 .tecla-letra.vocal { background: var(--nucleo-fondo); border-color: var(--nucleo-borde); }
 .minusculas .tecla-letra, .minusculas .letras-escritas .texto { text-transform: lowercase; }
+.letras-traduccion { margin: 8px 0 0; padding: 10px 16px; border: 3px solid var(--nucleo-borde); background: var(--nucleo-fondo);
+  border-radius: 12px; font-size: clamp(1.6rem, 4.5vw, 2.4rem); font-weight: 800; }
+.letras-traduccion .ayuda-texto { font-size: 1rem; font-weight: 600; margin: 6px 0 0; }
 .idiomas-letras { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .idiomas-letras .boton { min-height: var(--toque); font-size: 1.1rem; }
 
@@ -941,6 +944,8 @@ function configPorDefecto() {
     juegoNiveles: { ...NIVEL_INICIAL },   // nivel elegido en cada juego
     palabrasLetras: [...PALABRAS_LETRAS], // palabras para copiar en el juego de letras
     idiomaLetras: 'es',          // idioma de la voz en el juego de letras: es, en, pt o ru
+    tecladoRuso: 'latino',       // en ruso: 'latino' (escribe en español y se traduce) o 'cirilico'
+    traduccionesLetras: [],      // traducciones propias: "perro = dog | cachorro | собака"
     columnasQuiero: 6,           // columnas de la página "Quiero hacer"
     simbolos: SIMBOLOS_INICIALES.map(s => ({ visible: true, ruta: '', hablar: '', ...s })),
     tarjetasAgenda: TARJETAS_AGENDA_INICIALES.map(t => ({ ruta: '', descripcion: '', ...t })),
@@ -1075,6 +1080,8 @@ function migrarConfig(c) {
   delete c.juegoNivel;
   if (!Array.isArray(c.palabrasLetras)) c.palabrasLetras = [...PALABRAS_LETRAS];
   if (!c.idiomaLetras) c.idiomaLetras = 'es';
+  if (!c.tecladoRuso) c.tecladoRuso = 'latino';
+  if (!Array.isArray(c.traduccionesLetras)) c.traduccionesLetras = [];
   if (typeof c.sonidosJuegos !== 'boolean') c.sonidosJuegos = true;
   if (!c.columnasQuiero) c.columnasQuiero = c.columnas <= 2 ? 3 : 6;
   c.vocabVersion = 3;
@@ -1779,6 +1786,9 @@ function panelAjustes() {
       <label class="casilla-check"><input type="checkbox" data-tipo="ajuste" data-campo="sonidosJuegos" ${config.sonidosJuegos !== false ? 'checked' : ''}> Sonidos en el rompecabezas (al tomar y dejar una pieza, y felicitación al terminar)</label>
       <label class="campo">Palabras para copiar en el juego de letras (una por línea; puedes agregar un emoji al final)
         <textarea data-tipo="ajuste" data-campo="palabrasLetras" rows="6">${escaparHTML((config.palabrasLetras || []).join('\n'))}</textarea></label>
+      <label class="campo">Traducciones propias para el juego de letras (una por línea: español = inglés | portugués | ruso).
+        Ejemplo: <code>tractor azul = blue tractor | trator azul | синий трактор</code>. Sirven para palabras que no traduce.
+        <textarea data-tipo="ajuste" data-campo="traduccionesLetras" rows="4">${escaparHTML((config.traduccionesLetras || []).join('\n'))}</textarea></label>
       <p class="ayuda-texto">Usa palabras cortas y conocidas por él (su nombre, mamá, papá, su comida favorita). Si copia bien la palabra, la voz la lee con su tilde.</p>
     </div>
     <div class="tarjeta">
@@ -1935,6 +1945,7 @@ function cambioCampo(c) {
     if (campo === 'vozUri') { config.voz.uri = valor; elegirVoz(); }
     else if (campo === 'velocidad') { config.voz.velocidad = Number(valor); }
     else if (campo === 'palabrasLetras') { config.palabrasLetras = valor.split('\n').map(x => x.trim()).filter(Boolean); }
+    else if (campo === 'traduccionesLetras') { config.traduccionesLetras = valor.split('\n').map(x => x.trim()).filter(x => x.includes('=')); }
     else if (campo === 'contextos') { config.contextos = valor.split('\n').map(x => x.trim()).filter(Boolean); if (!config.contextos.length) config.contextos = ['Casa']; renderContextos(); }
     else if (['numBotones', 'columnas', 'columnasQuiero', 'ignorarRepeticionMs'].includes(campo)) { config[campo] = Number(valor); }
     else config[campo] = valor;
@@ -2161,22 +2172,401 @@ const NOMBRE_LETRA = { A: 'a', B: 'be', C: 'ce', D: 'de', E: 'e', F: 'efe', G: '
    y el nombre de cada letra para que la voz lo diga bien. Las palabras para copiar son solo en español. */
 const IDIOMAS_LETRAS = {
   es: { nombre: 'Español', voz: 'es-CL', abc: ABECEDARIO, vocales: VOCALES, letra: NOMBRE_LETRA },
-  en: { nombre: 'English', voz: 'en-US', abc: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), vocales: 'AEIOU',
+  en: { nombre: 'English', voz: 'en-US', abc: ABECEDARIO, vocales: 'AEIOU',
         letra: { A: 'A', B: 'bee', C: 'see', D: 'dee', E: 'E', F: 'ef', G: 'gee', H: 'aitch', I: 'I', J: 'jay', K: 'kay',
           L: 'el', M: 'em', N: 'en', O: 'oh', P: 'pee', Q: 'cue', R: 'are', S: 'ess', T: 'tee', U: 'you', V: 'vee',
-          W: 'double you', X: 'ex', Y: 'why', Z: 'zee' } },
-  pt: { nombre: 'Português', voz: 'pt-BR', abc: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), vocales: 'AEIOU',
+          W: 'double you', X: 'ex', Y: 'why', Z: 'zee', 'Ñ': 'enye' } },
+  pt: { nombre: 'Português', voz: 'pt-BR', abc: ABECEDARIO, vocales: 'AEIOU',
         letra: { A: 'á', B: 'bê', C: 'cê', D: 'dê', E: 'é', F: 'éfe', G: 'gê', H: 'agá', I: 'i', J: 'jota', K: 'cá',
           L: 'éle', M: 'ême', N: 'ene', O: 'ó', P: 'pê', Q: 'quê', R: 'érre', S: 'ésse', T: 'tê', U: 'u', V: 'vê',
-          W: 'dáblio', X: 'xis', Y: 'ípsilon', Z: 'zê' } },
+          W: 'dáblio', X: 'xis', Y: 'ípsilon', Z: 'zê', 'Ñ': 'ene com til' } },
   ru: { nombre: 'Русский', voz: 'ru-RU', abc: 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'.split(''), vocales: 'АЕЁИОУЫЭЮЯ',
-        letra: { 'А': 'а', 'Б': 'бэ', 'В': 'вэ', 'Г': 'гэ', 'Д': 'дэ', 'Е': 'е', 'Ё': 'ё', 'Ж': 'жэ', 'З': 'зэ', 'И': 'и',
+        abcLatino: ABECEDARIO,
+        letra: { A: 'а', B: 'бэ', C: 'цэ', D: 'дэ', E: 'е', F: 'эф', G: 'гэ', H: 'аш', I: 'и', J: 'йот', K: 'ка',
+          L: 'эль', M: 'эм', N: 'эн', 'Ñ': 'энье', O: 'о', P: 'пэ', Q: 'ку', R: 'эр', S: 'эс', T: 'тэ', U: 'у', V: 'вэ',
+          W: 'дубль-вэ', X: 'икс', Y: 'игрек', Z: 'зэт', 'А': 'а', 'Б': 'бэ', 'В': 'вэ', 'Г': 'гэ', 'Д': 'дэ', 'Е': 'е', 'Ё': 'ё', 'Ж': 'жэ', 'З': 'зэ', 'И': 'и',
           'Й': 'и краткое', 'К': 'ка', 'Л': 'эль', 'М': 'эм', 'Н': 'эн', 'О': 'о', 'П': 'пэ', 'Р': 'эр', 'С': 'эс',
           'Т': 'тэ', 'У': 'у', 'Ф': 'эф', 'Х': 'ха', 'Ц': 'цэ', 'Ч': 'чэ', 'Ш': 'ша', 'Щ': 'ща', 'Ъ': 'твёрдый знак',
           'Ы': 'ы', 'Ь': 'мягкий знак', 'Э': 'э', 'Ю': 'ю', 'Я': 'я' } }
 };
+/* Diccionario español → inglés | portugués | ruso para el juego de letras.
+   Funciona sin internet. Una línea por palabra o frase: español|inglés|portugués|ruso.
+   Las tildes no importan al buscar (MAMA encuentra "mamá"). Un campo vacío = esa palabra no se dice
+   en ese idioma (por ejemplo "el" en ruso). Se pueden agregar palabras en Modo adulto → Ajustes → Juegos. */
+const DICCIONARIO_LETRAS = `
+quiero|I want|eu quero|я хочу
+más|more|mais|ещё
+terminado|finished|acabou|всё
+ayuda|help|ajuda|помогите
+sí|yes|sim|да
+no|no|não|нет
+pausa|pause|pausa|пауза
+comer|eat|comer|есть
+tomar|drink|beber|пить
+beber|drink|beber|пить
+baño|bathroom|banheiro|туалет
+dormir|sleep|dormir|спать
+saltar|jump|pular|прыгать
+columpio|swing|balanço|качели
+abrazo|hug|abraço|обнимашки
+abrazo fuerte|big hug|abraço forte|крепко обнять
+jugar|play|brincar|играть
+música|music|música|музыка
+salir|go out|sair|гулять
+contento|happy|feliz|радостный
+feliz|happy|feliz|счастливый
+enojado|angry|bravo|сердитый
+triste|sad|triste|грустный
+me duele|it hurts|está doendo|мне больно
+duele|it hurts|dói|болит
+asustado|scared|assustado|страшно
+miedo|fear|medo|страх
+cansado|tired|cansado|устал
+tele|TV|TV|телевизор
+televisión|television|televisão|телевизор
+tablet|tablet|tablet|планшет
+leer|read|ler|читать
+cuento|story|história|сказка
+libro|book|livro|книга
+bailar|dance|dançar|танцевать
+súper|supermarket|mercado|магазин
+supermercado|supermarket|supermercado|супермаркет
+tienda|store|loja|магазин
+plaza|park|parque|парк
+parque|park|parque|парк
+auto|car|carro|машина
+casa|house|casa|дом
+girar|spin|girar|кружиться
+cojín|cushion|almofada|подушка
+cojines|cushions|almofadas|подушки
+pelota|ball|bola|мяч
+bicicleta|bike|bicicleta|велосипед
+pintar|paint|pintar|рисовать
+dibujar|draw|desenhar|рисовать
+piscina|pool|piscina|бассейн
+cosquillas|tickles|cócegas|щекотка
+tranquilo|calm|calmo|спокойно
+agua|water|água|вода
+leche|milk|leite|молоко
+galleta|cookie|biscoito|печенье
+fruta|fruit|fruta|фрукты
+pan|bread|pão|хлеб
+helado|ice cream|sorvete|мороженое
+mamá|mom|mamãe|мама
+papá|dad|papai|папа
+sol|sun|sol|солнце
+oso|bear|urso|медведь
+luna|moon|lua|луна
+hermano|brother|irmão|брат
+hermana|sister|irmã|сестра
+abuela|grandma|vovó|бабушка
+abuelo|grandpa|vovô|дедушка
+niño|boy|menino|мальчик
+niña|girl|menina|девочка
+bebé|baby|bebê|малыш
+amigo|friend|amigo|друг
+amiga|friend|amiga|подруга
+tía|aunt|tia|тётя
+tío|uncle|tio|дядя
+profesora|teacher|professora|учительница
+profesor|teacher|professor|учитель
+tía del jardín|teacher|professora|воспитательница
+yo|I|eu|я
+tú|you|você|ты
+hola|hello|olá|привет
+chao|bye|tchau|пока
+adiós|goodbye|tchau|до свидания
+gracias|thank you|obrigado|спасибо
+por favor|please|por favor|пожалуйста
+buenos días|good morning|bom dia|доброе утро
+buenas noches|good night|boa noite|спокойной ночи
+te quiero|I love you|eu te amo|я тебя люблю
+te amo|I love you|eu te amo|я тебя люблю
+perro|dog|cachorro|собака
+gato|cat|gato|кошка
+pájaro|bird|pássaro|птица
+pez|fish|peixe|рыба
+vaca|cow|vaca|корова
+caballo|horse|cavalo|лошадь
+cerdo|pig|porco|свинья
+chancho|pig|porco|свинья
+oveja|sheep|ovelha|овца
+gallina|hen|galinha|курица
+pollito|chick|pintinho|цыплёнок
+pato|duck|pato|утка
+conejo|rabbit|coelho|кролик
+león|lion|leão|лев
+tigre|tiger|tigre|тигр
+elefante|elephant|elefante|слон
+mono|monkey|macaco|обезьяна
+jirafa|giraffe|girafa|жираф
+ratón|mouse|rato|мышь
+rana|frog|sapo|лягушка
+tortuga|turtle|tartaruga|черепаха
+dinosaurio|dinosaur|dinossauro|динозавр
+mariposa|butterfly|borboleta|бабочка
+abeja|bee|abelha|пчела
+araña|spider|aranha|паук
+serpiente|snake|cobra|змея
+ballena|whale|baleia|кит
+tiburón|shark|tubarão|акула
+zorro|fox|raposa|лиса
+lobo|wolf|lobo|волк
+pingüino|penguin|pinguim|пингвин
+animal|animal|animal|животное
+rojo|red|vermelho|красный
+azul|blue|azul|синий
+amarillo|yellow|amarelo|жёлтый
+verde|green|verde|зелёный
+naranjo|orange|laranja|оранжевый
+morado|purple|roxo|фиолетовый
+rosado|pink|rosa|розовый
+blanco|white|branco|белый
+negro|black|preto|чёрный
+café|brown|marrom|коричневый
+gris|gray|cinza|серый
+color|color|cor|цвет
+cero|zero|zero|ноль
+uno|one|um|один
+dos|two|dois|два
+tres|three|três|три
+cuatro|four|quatro|четыре
+cinco|five|cinco|пять
+seis|six|seis|шесть
+siete|seven|sete|семь
+ocho|eight|oito|восемь
+nueve|nine|nove|девять
+diez|ten|dez|десять
+once|eleven|onze|одиннадцать
+doce|twelve|doze|двенадцать
+trece|thirteen|treze|тринадцать
+catorce|fourteen|catorze|четырнадцать
+quince|fifteen|quinze|пятнадцать
+dieciséis|sixteen|dezesseis|шестнадцать
+diecisiete|seventeen|dezessete|семнадцать
+dieciocho|eighteen|dezoito|восемнадцать
+diecinueve|nineteen|dezenove|девятнадцать
+veinte|twenty|vinte|двадцать
+cien|one hundred|cem|сто
+cabeza|head|cabeça|голова
+mano|hand|mão|рука
+manos|hands|mãos|руки
+pie|foot|pé|нога
+pies|feet|pés|ноги
+ojo|eye|olho|глаз
+ojos|eyes|olhos|глаза
+boca|mouth|boca|рот
+nariz|nose|nariz|нос
+oreja|ear|orelha|ухо
+diente|tooth|dente|зуб
+dientes|teeth|dentes|зубы
+guata|tummy|barriga|живот
+panza|tummy|barriga|живот
+pelo|hair|cabelo|волосы
+brazo|arm|braço|рука
+pierna|leg|perna|нога
+dedo|finger|dedo|палец
+cara|face|rosto|лицо
+manzana|apple|maçã|яблоко
+plátano|banana|banana|банан
+naranja|orange|laranja|апельсин
+uva|grape|uva|виноград
+uvas|grapes|uvas|виноград
+frutilla|strawberry|morango|клубника
+sandía|watermelon|melancia|арбуз
+huevo|egg|ovo|яйцо
+queso|cheese|queijo|сыр
+arroz|rice|arroz|рис
+fideos|noodles|macarrão|макароны
+pollo|chicken|frango|курица
+carne|meat|carne|мясо
+papas|potatoes|batatas|картошка
+papas fritas|french fries|batata frita|картошка фри
+sopa|soup|sopa|суп
+jugo|juice|suco|сок
+yogur|yogurt|iogurte|йогурт
+chocolate|chocolate|chocolate|шоколад
+dulce|candy|doce|конфета
+dulces|candy|doces|конфеты
+torta|cake|bolo|торт
+pizza|pizza|pizza|пицца
+completo|hot dog|cachorro-quente|хот-дог
+comida|food|comida|еда
+desayuno|breakfast|café da manhã|завтрак
+almuerzo|lunch|almoço|обед
+cena|dinner|jantar|ужин
+árbol|tree|árvore|дерево
+flor|flower|flor|цветок
+bosque|forest|floresta|лес
+fuego|fire|fogo|огонь
+incendio|fire|incêndio|пожар
+tractor|tractor|trator|трактор
+camión|truck|caminhão|грузовик
+bus|bus|ônibus|автобус
+micro|bus|ônibus|автобус
+avión|airplane|avião|самолёт
+tren|train|trem|поезд
+barco|boat|barco|лодка
+moto|motorcycle|moto|мотоцикл
+bombero|firefighter|bombeiro|пожарный
+semáforo|traffic light|semáforo|светофор
+calle|street|rua|улица
+colegio|school|escola|школа
+escuela|school|escola|школа
+jardín|kindergarten|creche|детский сад
+cama|bed|cama|кровать
+mesa|table|mesa|стол
+silla|chair|cadeira|стул
+puerta|door|porta|дверь
+ventana|window|janela|окно
+zapatos|shoes|sapatos|ботинки
+zapatillas|sneakers|tênis|кроссовки
+ropa|clothes|roupa|одежда
+polera|t-shirt|camiseta|футболка
+pantalón|pants|calça|штаны
+pañal|diaper|fralda|подгузник
+juguete|toy|brinquedo|игрушка
+juguetes|toys|brinquedos|игрушки
+muñeca|doll|boneca|кукла
+globo|balloon|balão|шарик
+lápiz|pencil|lápis|карандаш
+papel|paper|papel|бумага
+cielo|sky|céu|небо
+estrella|star|estrela|звезда
+nube|cloud|nuvem|облако
+lluvia|rain|chuva|дождь
+playa|beach|praia|пляж
+mar|sea|mar|море
+montaña|mountain|montanha|гора
+nieve|snow|neve|снег
+teléfono|phone|telefone|телефон
+celular|phone|celular|телефон
+computador|computer|computador|компьютер
+video|video|vídeo|видео
+dibujo|drawing|desenho|рисунок
+ir|go|ir|идти
+vamos|let's go|vamos|пойдём
+venir|come|vir|прийти
+ven|come here|vem|иди сюда
+ver|see|ver|смотреть
+mirar|look|olhar|смотреть
+correr|run|correr|бегать
+caminar|walk|andar|ходить
+nadar|swim|nadar|плавать
+cantar|sing|cantar|петь
+abrir|open|abrir|открыть
+cerrar|close|fechar|закрыть
+lavar|wash|lavar|мыть
+bañarse|take a bath|tomar banho|купаться
+ducha|shower|chuveiro|душ
+parar|stop|parar|стоп
+para|stop|para|стоп
+esperar|wait|esperar|ждать
+dame|give me|me dá|дай мне
+hambre|hungry|fome|голод
+tengo hambre|I'm hungry|estou com fome|я хочу есть
+sed|thirsty|sede|жажда
+tengo sed|I'm thirsty|estou com sede|я хочу пить
+tengo sueño|I'm sleepy|estou com sono|я хочу спать
+sueño|sleepy|sono|сон
+frío|cold|frio|холодно
+calor|hot|calor|жарко
+grande|big|grande|большой
+chico|small|pequeno|маленький
+pequeño|small|pequeno|маленький
+bueno|good|bom|хороший
+malo|bad|mau|плохой
+bonito|pretty|bonito|красивый
+lindo|beautiful|lindo|красивый
+rico|yummy|gostoso|вкусно
+sucio|dirty|sujo|грязный
+limpio|clean|limpo|чистый
+arriba|up|em cima|вверх
+abajo|down|embaixo|вниз
+aquí|here|aqui|здесь
+acá|here|aqui|здесь
+allá|there|lá|там
+ahora|now|agora|сейчас
+después|later|depois|потом
+mañana|tomorrow|amanhã|завтра
+hoy|today|hoje|сегодня
+noche|night|noite|ночь
+día|day|dia|день
+y|and|e|и
+con|with|com|с
+el|the|o|
+la|the|a|
+los|the|os|
+las|the|as|
+un|a|um|
+una|a|uma|
+mi|my|meu|мой
+me gusta|I like it|eu gosto|мне нравится
+no quiero|I don't want|eu não quero|я не хочу
+quiero ir|I want to go|eu quero ir|я хочу пойти
+amor|love|amor|любовь
+beso|kiss|beijo|поцелуй
+muy bien|very good|muito bem|молодец
+mucho|a lot|muito|много
+poco|a little|pouco|мало
+otro|another|outro|другой
+otra vez|again|de novo|ещё раз
+todo|all|tudo|всё
+nada|nothing|nada|ничего
+dónde|where|onde|где
+qué|what|o que|что
+quién|who|quem|кто
+nombre|name|nome|имя
+`;
+const COLUMNA_IDIOMA = { en: 1, pt: 2, ru: 3 };
+const MUY_BIEN_IDIOMA = { es: '¡Muy bien!', en: 'Very good!', pt: 'Muito bem!', ru: 'Молодец!' };
+/** Une el diccionario incluido con las traducciones propias del adulto ("perro = dog | cachorro | собака"). */
+function diccionarioLetras() {
+  const mapa = new Map();
+  for (const linea of DICCIONARIO_LETRAS.trim().split('\n')) {
+    const p = linea.split('|');
+    mapa.set(normalizarPalabra(p[0]), p.map(x => x.trim()));
+  }
+  for (const linea of (config.traduccionesLetras || [])) {
+    const [es, resto] = linea.split('=');
+    if (!es || !resto) continue;
+    const t = resto.split('|').map(x => x.trim());
+    const previo = mapa.get(normalizarPalabra(es)) || [es.trim(), '', '', ''];
+    mapa.set(normalizarPalabra(es), [es.trim(), t[0] || previo[1], t[1] || previo[2], t[2] || previo[3]]);
+  }
+  return mapa;
+}
+/** Traduce lo escrito al idioma elegido: primero la frase completa, luego frases de 3, 2 y 1 palabras.
+    Devuelve { texto, faltan }: "faltan" son las palabras que no están en el diccionario
+    (se dicen tal cual, por si ya estaban escritas en ese idioma). */
+function traducirLetras(texto, idioma) {
+  const col = COLUMNA_IDIOMA[idioma];
+  if (!col) return { texto: texto.toLowerCase(), faltan: [] };
+  const dic = diccionarioLetras();
+  // Palabras que ya están en el idioma elegido (HOUSE en inglés): no se marcan como desconocidas.
+  const conocidas = new Set([...dic.values()].map(f => normalizarPalabra(f[col] || '')));
+  const palabras = texto.trim().split(/\s+/);
+  const salida = [], faltan = [];
+  for (let i = 0; i < palabras.length;) {
+    let hecho = false;
+    for (let largo = Math.min(4, palabras.length - i); largo >= 1 && !hecho; largo--) {
+      const fila = dic.get(normalizarPalabra(palabras.slice(i, i + largo).join(' ')));
+      if (fila && fila[col] !== undefined) {
+        if (fila[col]) salida.push(fila[col]);
+        i += largo; hecho = true;
+      }
+    }
+    if (!hecho) {
+      const p = palabras[i];
+      salida.push(p.toLowerCase());
+      if (!conocidas.has(normalizarPalabra(p))) faltan.push(p);
+      i++;
+    }
+  }
+  return { texto: salida.join(' '), faltan };
+}
 const MAX_LETRAS = 100;   // máximo de letras y espacios que se pueden escribir
-const letras = { texto: '', minusculas: false, modelo: null };
+const letras = { texto: '', minusculas: false, modelo: null, leido: null };   // leido: { origen, texto, faltan }
 /** Idioma elegido en el juego de letras (se guarda en la configuración). */
 const idiomaLetras = () => IDIOMAS_LETRAS[config.idiomaLetras] ? config.idiomaLetras : 'es';
 /** Quita tildes y diéresis (pero no la Ñ) para comparar lo escrito con la palabra modelo. */
@@ -2195,16 +2585,24 @@ function htmlLetras() {
       <span class="palabra-modelo">${escaparHTML(letras.modelo.palabra)}</span>
       <button class="boton" data-letras="sin-modelo" aria-label="Quitar palabra para copiar">✕</button></div>` : '';
   const idi = IDIOMAS_LETRAS[idiomaLetras()];
-  const teclas = idi.abc.map(l => `<button class="tecla-letra ${idi.vocales.includes(l) ? 'vocal' : ''}" data-letra="${l}" aria-label="${escaparHTML(idi.letra[l])}">${l}</button>`).join('');
+  const cirilico = idiomaLetras() === 'ru' && config.tecladoRuso === 'cirilico';
+  const abc = idi.abcLatino && !cirilico ? idi.abcLatino : idi.abc;
+  const teclas = abc.map(l => `<button class="tecla-letra ${idi.vocales.includes(l) ? 'vocal' : ''}" data-letra="${l}" aria-label="${escaparHTML(idi.letra[l])}">${l}</button>`).join('');
   const selector = `<div class="idiomas-letras" role="group" aria-label="Idioma de la voz">${Object.entries(IDIOMAS_LETRAS).map(([c, i]) =>
     `<button class="boton" data-letras="idioma" data-idioma="${c}" lang="${i.voz}" aria-pressed="${c === idiomaLetras()}">${i.nombre}</button>`).join('')}</div>`;
   const sinVoz = idiomaLetras() !== 'es' && vocesDisponibles().length && !vozIdioma(idiomaLetras(), idi.voz)
     ? `<p class="ayuda-texto">Este dispositivo no tiene una voz en ${idi.nombre}. Instálala en los ajustes de voz del dispositivo (texto a voz).</p>` : '';
-  const chips = idiomaLetras() !== 'es' ? '' : palabrasModelo().map((p, i) => `<button class="boton" data-palabra="${i}">${p.emoji ? `<span class="emoji" aria-hidden="true">${escaparHTML(p.emoji)}</span> ` : ''}${escaparHTML(p.palabra)}</button>`).join('');
+  const chips = cirilico ? '' : palabrasModelo().map((p, i) => `<button class="boton" data-palabra="${i}">${p.emoji ? `<span class="emoji" aria-hidden="true">${escaparHTML(p.emoji)}</span> ` : ''}${escaparHTML(p.palabra)}</button>`).join('');
   return `<div class="${letras.minusculas ? 'minusculas' : ''}" lang="${idi.voz}">
     ${selector}${sinVoz}
+    ${idiomaLetras() === 'ru' ? `<div class="idiomas-letras" role="group" aria-label="Teclado">
+        <button class="boton" data-letras="teclado" data-teclado="latino" aria-pressed="${!cirilico}">ABC <span class="txt-largo">escribir en español</span></button>
+        <button class="boton" data-letras="teclado" data-teclado="cirilico" aria-pressed="${cirilico}" lang="ru">АБВ <span class="txt-largo">escribir en ruso</span></button></div>` : ''}
     ${modelo}
     <div class="letras-escritas ${t.length > 30 ? 'largo' : ''}" aria-live="polite" aria-label="Lo que escribió">${t ? `<span class="texto">${escaparHTML(t)}</span>` : '<span class="vacio">Toca las letras para escribir</span>'}</div>
+    ${letras.leido && letras.leido.origen === t.trim() && idiomaLetras() !== 'es' ? `<div class="letras-traduccion" role="status" lang="${idi.voz}">
+        <span aria-hidden="true">🔊</span> <span class="dicho">${escaparHTML(letras.leido.texto)}</span>
+        ${letras.leido.faltan.length ? `<p class="ayuda-texto">Sin traducción: ${escaparHTML(letras.leido.faltan.join(', '))}. Se pueden agregar en Modo adulto → Ajustes → Juegos.</p>` : ''}</div>` : ''}
     <div class="letras-acciones">
       <button class="boton primario leer" data-letras="leer" ${t.trim() ? '' : 'disabled'}>🔊 Leer</button>
       <button class="boton" data-letras="espacio" aria-label="Espacio">␣<span class="txt-largo"> Espacio</span></button>
@@ -2226,7 +2624,10 @@ function accionLetras(btn) {
   if (btn.dataset.palabra !== undefined) {
     letras.modelo = palabrasModelo()[Number(btn.dataset.palabra)] || null;
     letras.texto = '';
-    if (letras.modelo) hablar(letras.modelo.palabra.toLowerCase());
+    if (letras.modelo) {
+      const idioma = idiomaLetras();
+      hablar(idioma === 'es' ? letras.modelo.palabra.toLowerCase() : traducirLetras(letras.modelo.palabra, idioma).texto, idioma);
+    }
     return;
   }
   switch (btn.dataset.letras) {
@@ -2235,6 +2636,10 @@ function accionLetras(btn) {
     case 'limpiar': letras.texto = ''; break;
     case 'mayus': letras.minusculas = !letras.minusculas; break;
     case 'sin-modelo': letras.modelo = null; break;
+    case 'teclado':
+      config.tecladoRuso = btn.dataset.teclado === 'cirilico' ? 'cirilico' : 'latino'; guardarConfig();
+      letras.texto = ''; letras.modelo = null;
+      break;
     case 'idioma': {
       const nuevo = btn.dataset.idioma;
       if (!IDIOMAS_LETRAS[nuevo] || nuevo === idiomaLetras()) return;
@@ -2245,14 +2650,19 @@ function accionLetras(btn) {
     }
     case 'leer': {
       const t = letras.texto.trim(); if (!t) return;
-      // En el registro, lo escrito en otro idioma lleva el código delante: "[EN] DOG".
-      registrarFin('letras', (idiomaLetras() === 'es' ? '' : '[' + idiomaLetras().toUpperCase() + '] ') + t);
+      const idioma = idiomaLetras();
+      // En otro idioma, lo escrito en español se traduce (CASA → "house") y se muestra en pantalla.
+      const tr = traducirLetras(t, idioma);
+      letras.leido = { origen: t, texto: tr.texto, faltan: tr.faltan };
+      // En el registro, lo escrito en otro idioma lleva el código y la traducción: "[EN] CASA → house".
+      registrarFin('letras', idioma === 'es' ? t : `[${idioma.toUpperCase()}] ${t} → ${tr.texto}`);
       if (letras.modelo) {
         const bien = normalizarPalabra(t) === normalizarPalabra(letras.modelo.palabra);
         registrarIntento('letras', letras.modelo.palabra, letras.modelo.palabra, bien, bien ? '' : 'escribió ' + t);
-        // Si copió bien la palabra, se lee con su tilde (MAMA → "mamá").
-        hablar(bien ? letras.modelo.palabra.toLowerCase() + '. ¡Muy bien!' : t.toLowerCase());
-      } else hablar(t.toLowerCase(), idiomaLetras());
+        // Si copió bien la palabra, se lee con su tilde (MAMA → "mamá") o traducida.
+        const palabra = idioma === 'es' ? letras.modelo.palabra.toLowerCase() : traducirLetras(letras.modelo.palabra, idioma).texto;
+        hablar(bien ? palabra + '. ' + MUY_BIEN_IDIOMA[idioma] : tr.texto, idioma);
+      } else hablar(tr.texto, idioma);
       break;
     }
   }
