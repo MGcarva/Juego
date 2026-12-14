@@ -559,7 +559,7 @@ table.datos td.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Colorear */
 .tarjeta-juego[data-abrir-juego="colorear"] { border-color: var(--actividades-borde, #8A6D00); }
 .colorear { display: flex; gap: 14px; align-items: flex-start; }
-.colorear-paleta { flex: none; display: grid; grid-template-columns: repeat(3, var(--toque)); gap: 8px; }
+.colorear-paleta { flex: none; display: grid; grid-template-columns: repeat(5, var(--toque)); gap: 8px; }
 .color-boton {
   width: var(--toque); height: var(--toque); padding: 0; cursor: pointer; border-radius: 50%;
   border: 3px solid #1B1B1B; background: var(--c); touch-action: manipulation;
@@ -614,7 +614,9 @@ table.datos td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .juego-encabezado .txt-largo, .letras-acciones .txt-largo { display: none; }
   .menu-juegos { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .colorear { flex-direction: column; align-items: stretch; }
-  .colorear-paleta { grid-template-columns: repeat(auto-fill, var(--toque)); justify-content: center; }
+  /* Celular: los colores en 2 filas que se desplazan de lado, para que el dibujo quede grande. */
+  .colorear-paleta { grid-template-columns: none; grid-template-rows: repeat(2, var(--toque)); grid-auto-flow: column;
+    grid-auto-columns: var(--toque); overflow-x: auto; padding: 6px 4px 8px; }
   .tarjeta-juego { min-height: 130px; padding: 10px; }
   .tarjeta-juego .icono-juego { font-size: 50px; height: 60px; }
   .tarjeta-juego .icono-juego svg { width: 60px; height: 60px; }
@@ -2883,11 +2885,13 @@ function intentarRompe(idPieza, idLugar) {
    Los dibujos están en imagenes/colorear/ (líneas negras sobre blanco, sin grises) y se listan en
    imagenes/lista.js (IMAGENES_COLOREAR). Al tocar, se pinta toda la zona encerrada por líneas
    ("balde de pintura"): no hace falta precisión con el dedo. Las líneas nunca se pintan. */
-const COLORES_PINTAR = [
-  { id: 'rojo', c: '#E53935' }, { id: 'naranjo', c: '#FB8C00' }, { id: 'amarillo', c: '#FDD835' },
-  { id: 'verde', c: '#43A047' }, { id: 'verde claro', c: '#9CCC65' }, { id: 'celeste', c: '#4FC3F7' },
-  { id: 'azul', c: '#1E66D0' }, { id: 'morado', c: '#8E24AA' }, { id: 'rosado', c: '#F48FB1' },
-  { id: 'café', c: '#8D6E63' }, { id: 'piel', c: '#F5C6A0' }, { id: 'gris', c: '#9E9E9E' },
+const COLORES_PINTAR = [   // 24 colores + borrar. El nombre es lo que dice la voz al elegirlo.
+  { id: 'rojo', c: '#E53935' }, { id: 'burdeo', c: '#8B1E2D' }, { id: 'rosado', c: '#F48FB1' }, { id: 'fucsia', c: '#D81B60' },
+  { id: 'naranjo', c: '#FB8C00' }, { id: 'damasco', c: '#FFB74D' }, { id: 'amarillo', c: '#FDD835' }, { id: 'crema', c: '#FFF3B0' },
+  { id: 'verde claro', c: '#9CCC65' }, { id: 'verde', c: '#43A047' }, { id: 'verde oscuro', c: '#1B5E20' }, { id: 'turquesa', c: '#26A69A' },
+  { id: 'celeste', c: '#4FC3F7' }, { id: 'azul', c: '#1E66D0' }, { id: 'azul marino', c: '#1A237E' }, { id: 'lila', c: '#B39DDB' },
+  { id: 'morado', c: '#8E24AA' }, { id: 'piel', c: '#F5C6A0' }, { id: 'café claro', c: '#C8A27A' }, { id: 'café', c: '#8D6E63' },
+  { id: 'café oscuro', c: '#5D4037' }, { id: 'gris claro', c: '#D0D0D0' }, { id: 'gris', c: '#9E9E9E' }, { id: 'negro', c: '#212121' },
   { id: 'borrar', c: '#FFFFFF', emoji: '🧽' }
 ];
 const MAX_DESHACER = 6;

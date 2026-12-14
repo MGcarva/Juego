@@ -35,7 +35,10 @@ Si un nombre no coincide con el archivo, el juego avisa cuál falta en vez de qu
    ```js
    { archivo: 'mi-dibujo.png', nombre: 'mi dibujo' },
    ```
-3. Lo más simple es mandarle las imágenes a Claude: las limpia (sin grises ni manchitas, con un marco que cierra las zonas del borde) y las agrega. Las imágenes a color también se pueden convertir en dibujo para colorear, aunque quedan con menos detalle.
+3. Para limpiar una imagen (dejarla en blanco y negro puro, sin manchitas y con un marco que cierra las zonas del borde):
+   `python herramientas/preparar_colorear.py lineas "mi dibujo.png" imagenes/colorear/mi-dibujo.png`
+   (usa `color` en vez de `lineas` si la imagen es a color).
+4. Lo más simple es mandarle las imágenes a Claude: las limpia (sin grises ni manchitas, con un marco que cierra las zonas del borde) y las agrega. Las imágenes a color también se pueden convertir en dibujo para colorear, aunque quedan con menos detalle.
 
 Al copiar el paquete a otra tablet, copia también la carpeta `imagenes/` junto a `index.html`.
 
@@ -131,10 +134,11 @@ español en *Ajustes → Accesibilidad → Texto a voz* (Android) y elígela en
     - El resultado y las opciones nunca pasan del máximo del nivel.
   - **Colorear:** se elige un dibujo tocando su miniatura, después un color, y se toca una parte del dibujo: se pinta toda la zona encerrada por líneas (no hace falta pintar con precisión). Las líneas negras nunca se pintan.
     - Al elegir un color, la voz dice su nombre ("azul"), y al pintar suena un tono suave.
+    - Hay **24 colores**: rojo, burdeo, rosado, fucsia, naranjo, damasco, amarillo, crema, verde claro, verde, verde oscuro, turquesa, celeste, azul, azul marino, lila, morado, piel, café claro, café, café oscuro, gris claro, gris y negro. En el celular se ven en 2 filas que se deslizan de lado.
     - 🧽 pinta de blanco (borrar una zona). **↶ Deshacer** quita lo último (hasta 6 veces). **🗑 En blanco** deja el dibujo como nuevo.
     - **✔ Terminé** suena la melodía de felicitación, la voz dice "¡Qué lindo!" y queda en el registro. **💾 Guardar** descarga el dibujo pintado como imagen.
     - Si cambia de dibujo y vuelve, lo pintado sigue ahí mientras la página esté abierta. Al cerrarla se pierde (guárdalo antes con 💾).
-    - Dibujos: tractor en el campo, tractor con fardos, Rayo McQueen, amigos de Cars, y en blanco y negro: Cars, señales de tránsito, tractor azul y Ministerio de Salud.
+    - Dibujos (11): tractor en el campo, tractor con fardos, Rayo McQueen, amigos de Cars, animales en la jungla, aviones y nubes, iglesia y calle, y pasados a blanco y negro desde los rompecabezas: Cars, señales de tránsito, tractor azul y Ministerio de Salud.
     - Funciona desde internet (https://mgcarva.github.io/Juego/). Si se abre `index.html` como archivo, el navegador no deja pintar y el juego lo avisa.
   - **Rompecabezas:** se elige una imagen tocando su miniatura. Las imágenes vienen de tres lugares:
     1. **Carpeta `imagenes/`** (aparecen primero), cada una de **12 piezas**:

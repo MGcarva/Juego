@@ -1,12 +1,19 @@
-# Prepara dibujos para colorear: líneas negras puras sobre blanco (sin grises),
-# para que el relleno con un toque no deje bordes. Uso: python colorear.py <carpeta_imagenes_pegadas> <carpeta_proyecto>
+# Prepara dibujos para el juego Colorear: líneas negras puras sobre blanco (sin grises), sin manchitas
+# y con un marco negro que cierra las zonas que tocan el borde.
+#
+# Uso para UNA imagen (lo normal):
+#   python preparar_colorear.py lineas  entrada.png  imagenes/colorear/salida.png   (dibujo de líneas)
+#   python preparar_colorear.py color   entrada.png  imagenes/colorear/salida.png   (imagen a color → líneas)
+# Después, agregar la línea correspondiente en imagenes/lista.js (IMAGENES_COLOREAR).
 import sys, os, base64, json
 import numpy as np
 from PIL import Image, ImageFilter
 
-pegadas, proyecto = sys.argv[1], sys.argv[2]
-salida = os.path.join(proyecto, 'imagenes', 'colorear')
-os.makedirs(salida, exist_ok=True)
+MODO_UNO = len(sys.argv) == 4 and sys.argv[1] in ('lineas', 'color')
+if not MODO_UNO:
+    pegadas, proyecto = sys.argv[1], sys.argv[2]
+    salida = os.path.join(proyecto, 'imagenes', 'colorear')
+    os.makedirs(salida, exist_ok=True)
 LADO = 1000
 
 def escalar(img):
@@ -72,10 +79,17 @@ def desde_color(ruta, colores=8):
 def guardar(m, nombre):
     m[:3, :] = m[-3:, :] = True; m[:, :3] = m[:, -3:] = True   # marco negro: cierra las zonas que tocan el borde
     img = Image.fromarray(np.where(m, 0, 255).astype('uint8')).convert('1')
-    ruta = os.path.join(salida, nombre)
+    ruta = nombre if MODO_UNO else os.path.join(salida, nombre)
     img.save(ruta, optimize=True)
     return ruta
 
+if MODO_UNO:
+    modo, entrada, destino = sys.argv[1:]
+    r = guardar(desde_lineas(entrada) if modo == 'lineas' else desde_color(entrada), destino)
+    print(destino, os.path.getsize(r), Image.open(r).size)
+    sys.exit(0)
+
+# Lote con que se hicieron los primeros 8 dibujos (imágenes pegadas en el chat + carpeta imagenes/).
 trabajos = [
     ('tractor-en-el-campo.png', 'tractor en el campo', lambda: desde_lineas(os.path.join(pegadas, '15.png'))),
     ('tractor-con-fardos.png', 'tractor con fardos', lambda: desde_lineas(os.path.join(pegadas, '16.png'))),

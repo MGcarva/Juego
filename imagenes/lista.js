@@ -45,5 +45,8 @@ window.IMAGENES_COLOREAR = [
   { archivo: 'cars.png',                 nombre: 'Cars' },
   { archivo: 'senales-de-transito.png',  nombre: 'señales de tránsito' },
   { archivo: 'tractor-azul.png',         nombre: 'tractor azul' },
-  { archivo: 'ministerio-de-salud.png',  nombre: 'Ministerio de Salud' }
+  { archivo: 'ministerio-de-salud.png',  nombre: 'Ministerio de Salud' },
+  { archivo: 'animales-en-la-jungla.png', nombre: 'animales en la jungla' },
+  { archivo: 'aviones-y-nubes.png',      nombre: 'aviones y nubes' },
+  { archivo: 'iglesia-y-calle.png',      nombre: 'iglesia y calle' }
 ];
