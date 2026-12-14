@@ -546,6 +546,9 @@ table.datos td.num { text-align: right; font-variant-numeric: tabular-nums; }
 }
 .tecla-letra.vocal { background: var(--nucleo-fondo); border-color: var(--nucleo-borde); }
 .minusculas .tecla-letra, .minusculas .letras-escritas .texto { text-transform: lowercase; }
+.idiomas-letras { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.idiomas-letras .boton { min-height: var(--toque); font-size: 1.1rem; }
+
 .palabras-modelo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; font-weight: 700; }
 .palabras-modelo .boton { min-height: var(--toque); font-size: 1.1rem; }
 .palabras-modelo .emoji, .letras-acciones .emoji { font-family: var(--emoji); }
@@ -937,6 +940,7 @@ function configPorDefecto() {
     eliminados: [],              // ids de símbolos que el adulto eliminó (no se vuelven a agregar)
     juegoNiveles: { ...NIVEL_INICIAL },   // nivel elegido en cada juego
     palabrasLetras: [...PALABRAS_LETRAS], // palabras para copiar en el juego de letras
+    idiomaLetras: 'es',          // idioma de la voz en el juego de letras: es, en, pt o ru
     columnasQuiero: 6,           // columnas de la página "Quiero hacer"
     simbolos: SIMBOLOS_INICIALES.map(s => ({ visible: true, ruta: '', hablar: '', ...s })),
     tarjetasAgenda: TARJETAS_AGENDA_INICIALES.map(t => ({ ruta: '', descripcion: '', ...t })),
@@ -1070,6 +1074,7 @@ function migrarConfig(c) {
   c.juegoNiveles = { ...NIVEL_INICIAL, ...(c.juegoNiveles || {}), ...(c.juegoNivel ? { emociones: c.juegoNivel } : {}) };
   delete c.juegoNivel;
   if (!Array.isArray(c.palabrasLetras)) c.palabrasLetras = [...PALABRAS_LETRAS];
+  if (!c.idiomaLetras) c.idiomaLetras = 'es';
   if (typeof c.sonidosJuegos !== 'boolean') c.sonidosJuegos = true;
   if (!c.columnasQuiero) c.columnasQuiero = c.columnas <= 2 ? 3 : 6;
   c.vocabVersion = 3;
@@ -1151,13 +1156,22 @@ function elegirVoz() {
   for (const regla of orden) { const v = voces.find(regla); if (v) { vozElegida = v; return; } }
   vozElegida = null;
 }
-function hablar(texto) {
+/** Busca una voz para otro idioma ('en', 'pt', 'ru'), prefiriendo la variante indicada (en-US, pt-BR, ru-RU). */
+function vozIdioma(codigo, preferida) {
+  const voces = vocesDisponibles();
+  const norm = v => (v.lang || '').replace('_', '-').toLowerCase();
+  return voces.find(v => norm(v) === preferida.toLowerCase()) || voces.find(v => norm(v).startsWith(codigo)) || null;
+}
+/** Dice un texto. Sin idioma usa la voz en español; con idioma ('en', 'pt', 'ru') usa una voz de ese idioma. */
+function hablar(texto, idioma) {
   if (!('speechSynthesis' in window) || !texto) return;
   try {
     speechSynthesis.cancel();                 // corta lo anterior: no se acumulan voces
     const u = new SpeechSynthesisUtterance(texto);
-    if (vozElegida) u.voice = vozElegida;
-    u.lang = vozElegida ? vozElegida.lang : 'es-CL';
+    const otro = idioma && idioma !== 'es' && IDIOMAS_LETRAS[idioma];
+    const voz = otro ? vozIdioma(idioma, otro.voz) : vozElegida;
+    if (voz) u.voice = voz;
+    u.lang = voz ? voz.lang : (otro ? otro.voz : 'es-CL');
     u.rate = config.voz.velocidad; u.pitch = config.voz.tono; u.volume = config.voz.volumen;
     speechSynthesis.speak(u);
   } catch (e) { console.warn('No se pudo hablar', e); }
@@ -2143,8 +2157,28 @@ const VOCALES = 'AEIOU';
 const NOMBRE_LETRA = { A: 'a', B: 'be', C: 'ce', D: 'de', E: 'e', F: 'efe', G: 'ge', H: 'hache', I: 'i', J: 'jota', K: 'ka',
   L: 'ele', M: 'eme', N: 'ene', 'Ñ': 'eñe', O: 'o', P: 'pe', Q: 'cu', R: 'erre', S: 'ese', T: 'te', U: 'u', V: 've',
   W: 'doble ve', X: 'equis', Y: 'ye', Z: 'zeta' };
+/* Idiomas del juego de letras. Cada uno tiene su abecedario, sus vocales (se pintan de amarillo)
+   y el nombre de cada letra para que la voz lo diga bien. Las palabras para copiar son solo en español. */
+const IDIOMAS_LETRAS = {
+  es: { nombre: 'Español', voz: 'es-CL', abc: ABECEDARIO, vocales: VOCALES, letra: NOMBRE_LETRA },
+  en: { nombre: 'English', voz: 'en-US', abc: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), vocales: 'AEIOU',
+        letra: { A: 'A', B: 'bee', C: 'see', D: 'dee', E: 'E', F: 'ef', G: 'gee', H: 'aitch', I: 'I', J: 'jay', K: 'kay',
+          L: 'el', M: 'em', N: 'en', O: 'oh', P: 'pee', Q: 'cue', R: 'are', S: 'ess', T: 'tee', U: 'you', V: 'vee',
+          W: 'double you', X: 'ex', Y: 'why', Z: 'zee' } },
+  pt: { nombre: 'Português', voz: 'pt-BR', abc: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), vocales: 'AEIOU',
+        letra: { A: 'á', B: 'bê', C: 'cê', D: 'dê', E: 'é', F: 'éfe', G: 'gê', H: 'agá', I: 'i', J: 'jota', K: 'cá',
+          L: 'éle', M: 'ême', N: 'ene', O: 'ó', P: 'pê', Q: 'quê', R: 'érre', S: 'ésse', T: 'tê', U: 'u', V: 'vê',
+          W: 'dáblio', X: 'xis', Y: 'ípsilon', Z: 'zê' } },
+  ru: { nombre: 'Русский', voz: 'ru-RU', abc: 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'.split(''), vocales: 'АЕЁИОУЫЭЮЯ',
+        letra: { 'А': 'а', 'Б': 'бэ', 'В': 'вэ', 'Г': 'гэ', 'Д': 'дэ', 'Е': 'е', 'Ё': 'ё', 'Ж': 'жэ', 'З': 'зэ', 'И': 'и',
+          'Й': 'и краткое', 'К': 'ка', 'Л': 'эль', 'М': 'эм', 'Н': 'эн', 'О': 'о', 'П': 'пэ', 'Р': 'эр', 'С': 'эс',
+          'Т': 'тэ', 'У': 'у', 'Ф': 'эф', 'Х': 'ха', 'Ц': 'цэ', 'Ч': 'чэ', 'Ш': 'ша', 'Щ': 'ща', 'Ъ': 'твёрдый знак',
+          'Ы': 'ы', 'Ь': 'мягкий знак', 'Э': 'э', 'Ю': 'ю', 'Я': 'я' } }
+};
 const MAX_LETRAS = 100;   // máximo de letras y espacios que se pueden escribir
 const letras = { texto: '', minusculas: false, modelo: null };
+/** Idioma elegido en el juego de letras (se guarda en la configuración). */
+const idiomaLetras = () => IDIOMAS_LETRAS[config.idiomaLetras] ? config.idiomaLetras : 'es';
 /** Quita tildes y diéresis (pero no la Ñ) para comparar lo escrito con la palabra modelo. */
 const normalizarPalabra = s => s.normalize('NFD').replace(/[́̈]/g, '').normalize('NFC').toUpperCase().replace(/\s+/g, ' ').trim();
 /** Lee las palabras modelo de la configuración: "MAMÁ 👩" → { palabra: 'MAMÁ', emoji: '👩' }. */
@@ -2160,9 +2194,15 @@ function htmlLetras() {
       ${letras.modelo.emoji ? `<span class="emoji" aria-hidden="true">${escaparHTML(letras.modelo.emoji)}</span>` : ''}
       <span class="palabra-modelo">${escaparHTML(letras.modelo.palabra)}</span>
       <button class="boton" data-letras="sin-modelo" aria-label="Quitar palabra para copiar">✕</button></div>` : '';
-  const teclas = ABECEDARIO.map(l => `<button class="tecla-letra ${VOCALES.includes(l) ? 'vocal' : ''}" data-letra="${l}" aria-label="${NOMBRE_LETRA[l]}">${l}</button>`).join('');
-  const chips = palabrasModelo().map((p, i) => `<button class="boton" data-palabra="${i}">${p.emoji ? `<span class="emoji" aria-hidden="true">${escaparHTML(p.emoji)}</span> ` : ''}${escaparHTML(p.palabra)}</button>`).join('');
-  return `<div class="${letras.minusculas ? 'minusculas' : ''}">
+  const idi = IDIOMAS_LETRAS[idiomaLetras()];
+  const teclas = idi.abc.map(l => `<button class="tecla-letra ${idi.vocales.includes(l) ? 'vocal' : ''}" data-letra="${l}" aria-label="${escaparHTML(idi.letra[l])}">${l}</button>`).join('');
+  const selector = `<div class="idiomas-letras" role="group" aria-label="Idioma de la voz">${Object.entries(IDIOMAS_LETRAS).map(([c, i]) =>
+    `<button class="boton" data-letras="idioma" data-idioma="${c}" lang="${i.voz}" aria-pressed="${c === idiomaLetras()}">${i.nombre}</button>`).join('')}</div>`;
+  const sinVoz = idiomaLetras() !== 'es' && vocesDisponibles().length && !vozIdioma(idiomaLetras(), idi.voz)
+    ? `<p class="ayuda-texto">Este dispositivo no tiene una voz en ${idi.nombre}. Instálala en los ajustes de voz del dispositivo (texto a voz).</p>` : '';
+  const chips = idiomaLetras() !== 'es' ? '' : palabrasModelo().map((p, i) => `<button class="boton" data-palabra="${i}">${p.emoji ? `<span class="emoji" aria-hidden="true">${escaparHTML(p.emoji)}</span> ` : ''}${escaparHTML(p.palabra)}</button>`).join('');
+  return `<div class="${letras.minusculas ? 'minusculas' : ''}" lang="${idi.voz}">
+    ${selector}${sinVoz}
     ${modelo}
     <div class="letras-escritas ${t.length > 30 ? 'largo' : ''}" aria-live="polite" aria-label="Lo que escribió">${t ? `<span class="texto">${escaparHTML(t)}</span>` : '<span class="vacio">Toca las letras para escribir</span>'}</div>
     <div class="letras-acciones">
@@ -2180,7 +2220,7 @@ function accionLetras(btn) {
   if (btn.dataset.letra) {
     if (letras.texto.length >= MAX_LETRAS) return;
     letras.texto += btn.dataset.letra;
-    hablar(NOMBRE_LETRA[btn.dataset.letra]);
+    hablar(IDIOMAS_LETRAS[idiomaLetras()].letra[btn.dataset.letra] || btn.dataset.letra, idiomaLetras());
     return;
   }
   if (btn.dataset.palabra !== undefined) {
@@ -2195,15 +2235,24 @@ function accionLetras(btn) {
     case 'limpiar': letras.texto = ''; break;
     case 'mayus': letras.minusculas = !letras.minusculas; break;
     case 'sin-modelo': letras.modelo = null; break;
+    case 'idioma': {
+      const nuevo = btn.dataset.idioma;
+      if (!IDIOMAS_LETRAS[nuevo] || nuevo === idiomaLetras()) return;
+      config.idiomaLetras = nuevo; guardarConfig();
+      letras.texto = ''; letras.modelo = null;          // otro abecedario: se parte en blanco
+      hablar(IDIOMAS_LETRAS[nuevo].nombre, nuevo);
+      break;
+    }
     case 'leer': {
       const t = letras.texto.trim(); if (!t) return;
-      registrarFin('letras', t);
+      // En el registro, lo escrito en otro idioma lleva el código delante: "[EN] DOG".
+      registrarFin('letras', (idiomaLetras() === 'es' ? '' : '[' + idiomaLetras().toUpperCase() + '] ') + t);
       if (letras.modelo) {
         const bien = normalizarPalabra(t) === normalizarPalabra(letras.modelo.palabra);
         registrarIntento('letras', letras.modelo.palabra, letras.modelo.palabra, bien, bien ? '' : 'escribió ' + t);
         // Si copió bien la palabra, se lee con su tilde (MAMA → "mamá").
         hablar(bien ? letras.modelo.palabra.toLowerCase() + '. ¡Muy bien!' : t.toLowerCase());
-      } else hablar(t.toLowerCase());
+      } else hablar(t.toLowerCase(), idiomaLetras());
       break;
     }
   }

@@ -105,6 +105,7 @@ español en *Ajustes → Accesibilidad → Texto a voz* (Android) y elígela en
     - Cada letra que toca aparece arriba y la voz dice su nombre ("eme", "a").
     - **🔊 Leer** lee en voz alta lo que escribió.
     - Se pueden escribir hasta **100 letras** (los espacios cuentan). Con un texto largo la letra se achica para que el teclado siga a la vista.
+    - **Idiomas:** arriba hay botones Español, English, Português y Русский. Cambian el abecedario (en ruso aparece el alfabeto cirílico), el nombre que la voz dice de cada letra y la voz de 🔊 Leer. Las palabras para copiar salen solo en español. Si el dispositivo no tiene voz en ese idioma, aparece un aviso: se instala en los ajustes de texto a voz del dispositivo. En el registro, lo escrito en otro idioma aparece con el código delante, por ejemplo `[EN] DOG`.
     - También hay botones para espacio, borrar una letra, borrar todo y cambiar a minúsculas.
     - **Palabras para copiar:** abajo hay palabras con dibujo (MAMÁ, SOL, CASA…). Al tocar una,
       queda arriba como modelo. Si la copia bien y toca Leer, la voz la dice con su tilde y "¡Muy bien!".
