@@ -575,6 +575,27 @@ table.datos td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .colorear-acciones .boton { min-height: var(--toque); font-size: 1.15rem; }
 .mini-imagen.linea img { object-fit: contain; background: #FFFFFF; }
 
+/* Melipilla (ciudad) */
+.ciudad { display: flex; flex-direction: column; gap: 8px; }
+.ciudad .emoji { font-family: var(--emoji); }
+.ciudad-estado { min-height: 44px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-weight: 700; font-size: 1.1rem; }
+.ciudad-estado .encargo { background: var(--nucleo-fondo); border: 3px solid var(--nucleo-borde); border-radius: 12px; padding: 6px 12px; }
+.ciudad-estado .mochila { font-size: 1.6rem; }
+.ciudad-mundo { position: relative; border: 4px solid #1B1B1B; border-radius: 10px; overflow: hidden; background: #BFE3F5; }
+.lienzo-ciudad { display: block; touch-action: manipulation; cursor: pointer; }
+.ciudad-flechas { position: absolute; right: 10px; bottom: 10px; display: grid; grid-template-columns: repeat(2, var(--toque)); gap: 6px; }
+.ciudad-flechas .boton { width: var(--toque); height: var(--toque); min-height: var(--toque); padding: 0; font-size: 1.9rem; background: rgba(255,255,255,.92); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ciudad-dialogo { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; background: #FFFFFF; border: 4px solid #1B1B1B; border-radius: 14px; padding: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.ciudad-dialogo .quien { font-size: 1.35rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ciudad-dialogo .quien .boton { min-height: 52px; }
+.ciudad-dialogo .yo-digo { font-size: 1.5rem; font-weight: 800; margin: 8px 0 0; }
+.ciudad-opciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.opcion-ciudad { min-height: 88px; min-width: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 1.1rem; font-weight: 700; }
+.opcion-ciudad .emoji { font-size: 2.3rem; line-height: 1.1; }
+.ciudad-lugares { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; }
+.lugar-ciudad { flex: none; min-height: var(--toque); display: flex; gap: 6px; align-items: center; font-size: 1.05rem; }
+.lugar-ciudad .emoji { font-size: 1.7rem; }
+
 /* Rompecabezas */
 .nivel-fijo { font-weight: 800; font-size: 1.1rem; padding: 0 10px; }
 .rompe-imagenes { display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 10px; margin-bottom: 6px; }
@@ -613,6 +634,11 @@ table.datos td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .zonas-sombra, .bandeja-caras { grid-template-columns: repeat(var(--n3, 3), 1fr); gap: 8px; }
   .juego-encabezado .txt-largo, .letras-acciones .txt-largo { display: none; }
   .menu-juegos { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .ciudad-estado { font-size: .95rem; }
+  .opcion-ciudad { min-width: 80px; min-height: 80px; font-size: 1rem; }
+  .opcion-ciudad .emoji { font-size: 1.9rem; }
+  .ciudad-dialogo { left: 4px; right: 4px; bottom: 4px; padding: 8px; }
+  .ciudad-dialogo .quien { font-size: 1.1rem; }
   .colorear { flex-direction: column; align-items: stretch; }
   /* Celular: los colores en 2 filas que se desplazan de lado, para que el dibujo quede grande. */
   .colorear-paleta { grid-template-columns: none; grid-template-rows: repeat(2, var(--toque)); grid-auto-flow: column;
@@ -829,7 +855,8 @@ const JUEGOS = [
   { id: 'letras',       nombre: 'Letras',         desc: 'Escribe y escucha',        icono: '🔤' },
   { id: 'numeros',      nombre: 'Sumas y restas', desc: 'Solo con números',         icono: '➕' },
   { id: 'rompecabezas', nombre: 'Rompecabezas',   desc: 'Arma la imagen',           icono: '🧩' },
-  { id: 'colorear',     nombre: 'Colorear',       desc: 'Toca para pintar',         icono: '🖍️' }
+  { id: 'colorear',     nombre: 'Colorear',       desc: 'Toca para pintar',         icono: '🖍️' },
+  { id: 'ciudad',       nombre: 'Melipilla',      desc: 'Pasea y conversa',         icono: '🏙️' }
 ];
 /* Niveles de cada juego: [valor, texto del botón, texto extra que se oculta en celular]. */
 const NIVELES_JUEGO = {
@@ -3102,6 +3129,561 @@ function tocarLienzo(e) {
   if (pintarZona(x, y)) { sonido('poner'); renderJuego(); }
 }
 
+/* ---------- 10b.5c Melipilla: pasear por la ciudad (mundo de bloques) y conversar ----------
+   Vista isométrica fija (la cámara no gira, para que no maree). Se camina tocando el suelo,
+   un lugar o una persona, con las flechas, o con la barra de lugares de abajo.
+   Al llegar donde una persona, ella saluda (con voz) y él responde tocando tarjetas con dibujo,
+   como en el tablero. Mamá da encargos ("¿me traes pan?") que se cumplen yendo a la tienda.
+   El mapa es una versión simplificada del centro de Melipilla: los lugares existen, pero
+   sus posiciones están ordenadas para que sea fácil de recorrer (no es un plano real). */
+const CIUDAD_W = 40, CIUDAD_H = 40;
+/* Calles: dos filas o columnas de asfalto, con vereda a cada lado. eje 'x' = calle vertical en el mapa. */
+const CALLES_CIUDAD = [
+  { nombre: 'Ortúzar', eje: 'x', a: 9 }, { nombre: 'Serrano', eje: 'x', a: 21 }, { nombre: 'San Agustín', eje: 'x', a: 33 },
+  { nombre: 'Vicuña Mackenna', eje: 'y', a: 9 }, { nombre: 'Barros', eje: 'y', a: 21 }, { nombre: 'Hurtado', eje: 'y', a: 33 }
+];
+/* Edificios: posición (x, y), tamaño (w, h), altura en bloques, colores y lado de la puerta (s = abajo-izquierda, e = abajo-derecha). */
+const EDIFICIOS_CIUDAD = [
+  { id: 'hospital', nombre: 'Hospital San José', emoji: '🏥', ir: 'al hospital', x: 1, y: 2, w: 6, h: 6, alto: 3, pared: '#F4F4F4', techo: '#90A4AE', puerta: 's' },
+  { id: 'catedral', nombre: 'Catedral San José', emoji: '⛪', ir: 'a la catedral', x: 13, y: 2, w: 6, h: 6, alto: 3, pared: '#F3E5C8', techo: '#A1887F', puerta: 's', torre: { x: 15, y: 2, w: 2, h: 2, alto: 7 } },
+  { id: 'bomberos', nombre: 'Bomberos', emoji: '🚒', ir: 'a los bomberos', x: 25, y: 3, w: 6, h: 5, alto: 2, pared: '#E53935', techo: '#5D4037', puerta: 's' },
+  { id: 'teatro', nombre: 'Teatro Serrano', emoji: '🎭', ir: 'al teatro', x: 36, y: 2, w: 4, h: 6, alto: 3, pared: '#FFE0B2', techo: '#8D6E63', puerta: 's' },
+  { id: 'municipalidad', nombre: 'Municipalidad', emoji: '🏛️', ir: 'a la municipalidad', x: 1, y: 13, w: 6, h: 6, alto: 3, pared: '#E0E0E0', techo: '#607D8B', puerta: 'e' },
+  { id: 'super', nombre: 'Supermercado', emoji: '🛒', ir: 'al supermercado', x: 24, y: 12, w: 8, h: 4, alto: 2, pared: '#BBDEFB', techo: '#1565C0', puerta: 's' },
+  { id: 'panaderia', nombre: 'Panadería', emoji: '🍞', ir: 'a la panadería', x: 24, y: 17, w: 4, h: 3, alto: 2, pared: '#FFE082', techo: '#A1887F', puerta: 'e' },
+  { id: 'heladeria', nombre: 'Heladería', emoji: '🍦', ir: 'a la heladería', x: 29, y: 17, w: 3, h: 3, alto: 2, pared: '#F8BBD0', techo: '#EC407A', puerta: 's' },
+  { id: 'san-agustin', nombre: 'Iglesia San Agustín', emoji: '⛪', ir: 'a la iglesia San Agustín', x: 36, y: 13, w: 4, h: 6, alto: 3, pared: '#D7CCC8', techo: '#6D4C41', puerta: 's', torre: { x: 37, y: 13, w: 2, h: 2, alto: 5 } },
+  { id: 'colegio', nombre: 'Colegio', emoji: '🏫', ir: 'al colegio', x: 12, y: 24, w: 8, h: 5, alto: 3, pared: '#FFF59D', techo: '#E65100', puerta: 's' },
+  { id: 'casa', nombre: 'Mi casa', emoji: '🏠', ir: 'a la casa', x: 2, y: 25, w: 5, h: 5, alto: 2, pared: '#FFCCBC', techo: '#BF360C', puerta: 'e' },
+  // Casas de vecinos (sin nombre)
+  { id: 'v1', x: 1, y: 36, w: 3, h: 3, alto: 2, pared: '#C5E1A5', techo: '#558B2F' },
+  { id: 'v2', x: 5, y: 36, w: 3, h: 3, alto: 1, pared: '#B3E5FC', techo: '#0277BD' },
+  { id: 'v3', x: 12, y: 36, w: 3, h: 3, alto: 2, pared: '#FFF9C4', techo: '#F9A825' },
+  { id: 'v4', x: 16, y: 36, w: 4, h: 3, alto: 1, pared: '#E1BEE7', techo: '#6A1B9A' },
+  { id: 'v5', x: 36, y: 25, w: 4, h: 3, alto: 2, pared: '#FFCDD2', techo: '#C62828' },
+  { id: 'v6', x: 36, y: 29, w: 4, h: 3, alto: 1, pared: '#DCEDC8', techo: '#33691E' },
+  { id: 'v7', x: 36, y: 36, w: 4, h: 3, alto: 2, pared: '#FFE0B2', techo: '#E65100' },
+  { id: 'v8', x: 1, y: 30, w: 3, h: 1, alto: 1, pared: '#D7CCC8', techo: '#795548' }
+];
+/* Objetos de un bloque: árboles, pileta, bancas, juegos del parque, puestos de la feria y autos. */
+const OBJETOS_CIUDAD = [
+  ...[[12, 12], [19, 12], [12, 19], [19, 19], [13, 15], [18, 16], [24, 24], [31, 24], [24, 31], [31, 31], [0, 23], [0, 32], [7, 24],
+    [0, 0], [8, 0], [20, 0], [32, 0], [39, 11], [39, 22], [0, 11], [24, 35], [31, 35], [11, 39], [20, 39]].map(([x, y]) => ({ t: 'arbol', x, y })),
+  { t: 'pileta', x: 15, y: 15 }, { t: 'pileta', x: 16, y: 15 }, { t: 'pileta', x: 15, y: 16 }, { t: 'pileta', x: 16, y: 16 },
+  { t: 'banca', x: 14, y: 13 }, { t: 'banca', x: 17, y: 13 }, { t: 'banca', x: 14, y: 18 }, { t: 'banca', x: 17, y: 18 },
+  { t: 'columpio', x: 26, y: 26 }, { t: 'columpio', x: 27, y: 26 }, { t: 'tobogan', x: 29, y: 27 }, { t: 'arenero', x: 26, y: 29 },
+  { t: 'puesto', x: 25, y: 37, color: '#E53935' }, { t: 'puesto', x: 27, y: 37, color: '#FDD835' }, { t: 'puesto', x: 29, y: 37, color: '#43A047' },
+  { t: 'auto', x: 9, y: 4, color: '#1E66D0' }, { t: 'auto', x: 22, y: 27, color: '#FDD835' }, { t: 'auto', x: 34, y: 14, color: '#E0E0E0' },
+  { t: 'auto', x: 4, y: 33, color: '#43A047' }, { t: 'bomba', x: 27, y: 9 }, { t: 'bomba', x: 28, y: 9 }
+];
+/* Lugares de la barra de abajo: al tocar uno, él camina solo hasta allá. */
+const LUGARES_CIUDAD = [
+  { id: 'casa', emoji: '🏠', nombre: 'Casa', ir: 'a la casa' },
+  { id: 'plaza', emoji: '⛲', nombre: 'Plaza', ir: 'a la plaza de armas', x: 15, y: 13 },
+  { id: 'super', emoji: '🛒', nombre: 'Súper' }, { id: 'panaderia', emoji: '🍞', nombre: 'Pan' },
+  { id: 'heladeria', emoji: '🍦', nombre: 'Helados' }, { id: 'feria', emoji: '🍎', nombre: 'Feria', ir: 'a la feria', x: 27, y: 38 },
+  { id: 'parque', emoji: '🛝', nombre: 'Parque', ir: 'al parque', x: 28, y: 28 }, { id: 'colegio', emoji: '🏫', nombre: 'Colegio' },
+  { id: 'hospital', emoji: '🏥', nombre: 'Hospital' }, { id: 'bomberos', emoji: '🚒', nombre: 'Bomberos' }, { id: 'catedral', emoji: '⛪', nombre: 'Catedral' }
+];
+/* Cosas que se pueden recibir en las tiendas (van a la mochila). */
+const COSAS_CIUDAD = {
+  pan: { emoji: '🍞', nombre: 'pan' }, leche: { emoji: '🥛', nombre: 'leche' }, agua: { emoji: '💧', nombre: 'agua' },
+  galleta: { emoji: '🍪', nombre: 'galletas' }, manzana: { emoji: '🍎', nombre: 'manzana' }, platano: { emoji: '🍌', nombre: 'plátano' },
+  helado: { emoji: '🍦', nombre: 'helado' }
+};
+/* Encargos de mamá, en orden: qué pide y dónde se consigue. */
+const ENCARGOS_CIUDAD = [
+  { cosa: 'pan', donde: 'la panadería', quien: 'panadero' }, { cosa: 'leche', donde: 'el supermercado', quien: 'cajera' },
+  { cosa: 'manzana', donde: 'la feria', quien: 'feriante' }, { cosa: 'helado', donde: 'la heladería', quien: 'heladera' },
+  { cosa: 'agua', donde: 'el supermercado', quien: 'cajera' }
+];
+/* Una opción de respuesta: lo que él "dice" (palabra, con dibujo) y lo que contesta la persona. */
+const op = (emoji, palabra, resp, extra = {}) => ({ emoji, palabra, resp, ...extra });
+/* Personas: dónde están, cómo se ven y qué conversan. dialogo() devuelve { texto, opciones }. */
+const PERSONAS_CIUDAD = [
+  { id: 'mama', nombre: 'Mamá', x: 7, y: 26, ropa: '#8E24AA', pelo: '#3E2723', dir: 'e',
+    dialogo: () => {
+      const e = ciu.encargo, base = [op('🍽️', 'tengo hambre', 'Vamos a comer algo rico.'), op('🥤', 'tengo sed', 'Toma agua, hijo.'), op('🤗', 'abrazo', '¡Un abrazo fuerte!')];
+      if (e && ciu.mochila.includes(e.cosa)) return { texto: `¿Me trajiste ${COSAS_CIUDAD[e.cosa].nombre}?`,
+        opciones: [op(COSAS_CIUDAD[e.cosa].emoji, 'toma', `¡Gracias! Me trajiste ${COSAS_CIUDAD[e.cosa].nombre}. ¡Muy bien!`, { entrega: true }), ...base] };
+      if (e) return { texto: `Te pedí ${COSAS_CIUDAD[e.cosa].nombre}. Está en ${e.donde}.`,
+        opciones: [op('👍', 'sí', `Ve a ${e.donde}, por favor.`), op('🙅', 'no', 'Bueno, hagámoslo después.', { cancela: true }), ...base] };
+      const sig = ENCARGOS_CIUDAD[ciu.nEncargo % ENCARGOS_CIUDAD.length];
+      return { texto: `Hola, hijo. ¿Me traes ${COSAS_CIUDAD[sig.cosa].nombre}?`,
+        opciones: [op('👍', 'sí', `¡Gracias! ${COSAS_CIUDAD[sig.cosa].nombre} está en ${sig.donde}.`, { acepta: sig }), op('🙅', 'no', 'Bueno, otro día.'), ...base] };
+    } },
+  { id: 'cajera', nombre: 'Cajera', x: 28, y: 16, ropa: '#1E88E5', pelo: '#FFB300', dir: 's', lugar: 'super',
+    dialogo: () => ({ texto: 'Hola. ¿Qué quieres llevar?', opciones: [op('🥛', 'leche', 'Aquí tienes leche.', { da: 'leche' }),
+      op('💧', 'agua', 'Aquí tienes agua.', { da: 'agua' }), op('🍪', 'galletas', 'Aquí tienes galletas.', { da: 'galleta' }), op('🙏', 'gracias', '¡De nada! Vuelve pronto.')] }) },
+  { id: 'panadero', nombre: 'Panadero', x: 28, y: 18, ropa: '#FFFFFF', pelo: '#FFFFFF', dir: 'e', lugar: 'panaderia',
+    dialogo: () => ({ texto: '¡Pan calentito! ¿Quieres pan?', opciones: [op('🍞', 'pan', 'Toma, aquí tienes pan.', { da: 'pan' }),
+      op('🙅', 'no', 'Bueno. ¡Chao!'), op('🙏', 'gracias', '¡De nada!')] }) },
+  { id: 'heladera', nombre: 'Heladera', x: 30, y: 20, ropa: '#EC407A', pelo: '#5D4037', dir: 's', lugar: 'heladeria',
+    dialogo: () => ({ texto: '¡Hola! ¿Quieres un helado?', opciones: [op('🍦', 'helado', '¡Aquí tienes tu helado!', { da: 'helado' }),
+      op('🙅', 'no', 'Bueno, otro día.'), op('🙏', 'gracias', '¡De nada!')] }) },
+  { id: 'feriante', nombre: 'Feriante', x: 27, y: 38, ropa: '#43A047', pelo: '#212121', dir: 's', lugar: 'feria',
+    dialogo: () => ({ texto: '¡Fruta fresca! ¿Qué quieres?', opciones: [op('🍎', 'manzana', 'Toma una manzana.', { da: 'manzana' }),
+      op('🍌', 'plátano', 'Toma un plátano.', { da: 'platano' }), op('🙏', 'gracias', '¡Gracias a ti!')] }) },
+  { id: 'enfermera', nombre: 'Enfermera', x: 4, y: 8, ropa: '#80DEEA', pelo: '#4E342E', dir: 's', lugar: 'hospital',
+    dialogo: () => ({ texto: 'Hola. ¿Te duele algo?', opciones: [op('🤕', 'me duele', 'Muéstrame dónde te duele. Te vamos a cuidar.'),
+      op('🙂', 'estoy bien', '¡Qué bueno! Que estés muy bien.')] }) },
+  { id: 'profesora', nombre: 'Profesora', x: 16, y: 29, ropa: '#F4511E', pelo: '#212121', dir: 's', lugar: 'colegio',
+    dialogo: () => ({ texto: '¡Hola! ¿Cómo estás hoy?', opciones: [op('😀', 'contento', '¡Qué bueno que estés contento!'),
+      op('😢', 'triste', 'Estás triste. Te doy un abrazo.'), op('😠', 'enojado', 'Estás enojado. Respiremos juntos.'), op('😴', 'cansado', 'Estás cansado. Descansa un poco.')] }) },
+  { id: 'bombero', nombre: 'Bombero', x: 28, y: 8, ropa: '#FDD835', pelo: '#3E2723', dir: 's', lugar: 'bomberos',
+    dialogo: () => ({ texto: '¡Hola! Soy bombero. ¿Quieres ver el carro bomba?', opciones: [op('👍', 'sí', '¡Mira! Es rojo y muy grande. Ayuda a apagar el fuego.'),
+      op('🙅', 'no', 'Bueno. ¡Chao, amigo!'), op('👋', 'hola', '¡Hola, amigo!')] }) },
+  { id: 'nino', nombre: 'Niño', x: 28, y: 26, ropa: '#FB8C00', pelo: '#6D4C41', dir: 's', lugar: 'parque',
+    dialogo: () => ({ texto: '¿Jugamos?', opciones: [op('🛝', 'columpio', '¡Vamos al columpio! Arriba, arriba.'),
+      op('🦘', 'saltar', '¡A saltar! Uno, dos, tres.'), op('⚽', 'pelota', '¡Te tiro la pelota!'), op('🙅', 'no', 'Bueno. ¡Chao!')] }) },
+  { id: 'senora', nombre: 'Señora', x: 15, y: 14, ropa: '#7E57C2', pelo: '#BDBDBD', dir: 's', lugar: 'plaza',
+    dialogo: () => ({ texto: '¡Hola! Qué lindo día en la plaza.', opciones: [op('👋', 'hola', '¡Hola! ¿Viste la pileta?'),
+      op('⛲', 'agua', 'Sí, la pileta tiene agua.'), op('🐦', 'pájaros', 'Mira las palomas.')] }) },
+  { id: 'sacristan', nombre: 'Don Pedro', x: 16, y: 8, ropa: '#424242', pelo: '#9E9E9E', dir: 's', lugar: 'catedral',
+    dialogo: () => ({ texto: 'Buenos días. Esta es la Catedral San José.', opciones: [op('👋', 'hola', '¡Hola! ¡Qué gusto verte!'),
+      op('🔔', 'campana', 'Las campanas están arriba, en la torre.')] }) },
+  { id: 'guardia', nombre: 'Guardia', x: 7, y: 15, ropa: '#37474F', pelo: '#212121', dir: 'e', lugar: 'municipalidad',
+    dialogo: () => ({ texto: 'Hola. Esta es la Municipalidad de Melipilla.', opciones: [op('👋', 'hola', '¡Hola! Que te vaya bien.'), op('🙏', 'gracias', '¡De nada!')] }) }
+];
+const TIPOS_SUELO = { pasto: '#7CB342', calle: '#5F6368', vereda: '#CFC8BA', plaza: '#DCCFB4' };
+const ciu = {
+  suelo: [], solido: [],             // grilla: tipo de suelo y si está ocupada
+  edif: [],                          // grilla: edificio de cada casilla (o null)
+  jugador: null, perro: null, personas: [],
+  cam: { x: 0, y: 0 }, mover: null, // flecha apretada
+  dialogo: null, encargo: null, nEncargo: 0, mochila: [],
+  lienzo: null, ctx: null, ancho: 0, alto: 0, z: 1, anim: 0, ultimo: 0, etiquetas: []
+};
+const enMapa = (x, y) => x >= 0 && y >= 0 && x < CIUDAD_W && y < CIUDAD_H;
+function frenteDe(b) {
+  if (b.puerta === 'e') return [b.x + b.w, b.y + Math.floor(b.h / 2)];
+  return [b.x + Math.floor(b.w / 2), b.y + b.h];
+}
+function lugarCiudad(id) {
+  const l = LUGARES_CIUDAD.find(x => x.id === id) || {};
+  const b = EDIFICIOS_CIUDAD.find(x => x.id === id);
+  const [x, y] = l.x !== undefined ? [l.x, l.y] : frenteDe(b);
+  return { x, y, nombre: l.nombre || b.nombre, ir: l.ir || b.ir, emoji: l.emoji || b.emoji };
+}
+/** Arma la ciudad: suelo, edificios, objetos, personas. */
+function nuevaCiudad() {
+  ciu.suelo = []; ciu.solido = []; ciu.edif = [];
+  for (let y = 0; y < CIUDAD_H; y++) for (let x = 0; x < CIUDAD_W; x++) {
+    let t = 'pasto';
+    for (const c of CALLES_CIUDAD) {
+      const v = c.eje === 'x' ? x : y;
+      if (v === c.a || v === c.a + 1) t = 'calle';
+      else if ((v === c.a - 1 || v === c.a + 2) && t !== 'calle') t = 'vereda';
+    }
+    if (t === 'pasto' && x >= 12 && x <= 19 && y >= 12 && y <= 19) t = 'plaza';   // Plaza de Armas
+    ciu.suelo.push(t); ciu.solido.push(false); ciu.edif.push(null);
+  }
+  for (const b of EDIFICIOS_CIUDAD) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+    ciu.edif[y * CIUDAD_W + x] = b; ciu.solido[y * CIUDAD_W + x] = true;
+  }
+  ciu.objetos = new Map();
+  for (const o of OBJETOS_CIUDAD) { ciu.objetos.set(o.y * CIUDAD_W + o.x, o); if (o.t !== 'arenero') ciu.solido[o.y * CIUDAD_W + o.x] = true; }
+  ciu.personas = PERSONAS_CIUDAD.map(p => ({ ...p, px: p.x, py: p.y }));
+  const casa = lugarCiudad('casa');
+  ciu.jugador = { px: casa.x, py: casa.y + 1, x: casa.x, y: casa.y + 1, dir: 'e', ruta: [], meta: null };
+  ciu.perro = { px: 17, py: 17, x: 17, y: 17, dir: 's', ruta: [], espera: 0 };
+  ciu.cam = { x: ciu.jugador.px, y: ciu.jugador.py };
+  ciu.dialogo = null; ciu.encargo = null; ciu.mochila = []; ciu.nEncargo = 0;
+}
+const personaEn = (x, y) => ciu.personas.find(p => p.x === x && p.y === y);
+const libre = (x, y) => enMapa(x, y) && !ciu.solido[y * CIUDAD_W + x] && !personaEn(x, y);
+/** Camino más corto (por casillas libres) hasta cualquiera de las metas. */
+function caminoCiudad(desde, metas) {
+  const clave = (x, y) => y * CIUDAD_W + x;
+  const esMeta = new Set(metas.map(([x, y]) => clave(x, y)));
+  if (esMeta.has(clave(desde[0], desde[1]))) return [];
+  const previo = new Map([[clave(desde[0], desde[1]), -1]]);
+  const cola = [desde];
+  while (cola.length) {
+    const [x, y] = cola.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, k = clave(nx, ny);
+      if (previo.has(k) || !libre(nx, ny)) continue;
+      previo.set(k, clave(x, y));
+      if (esMeta.has(k)) {
+        const ruta = []; let c = k;
+        while (c !== clave(desde[0], desde[1])) { ruta.unshift([c % CIUDAD_W, Math.floor(c / CIUDAD_W)]); c = previo.get(c); }
+        return ruta;
+      }
+      cola.push([nx, ny]);
+    }
+  }
+  return null;
+}
+/** Casillas libres junto a una casilla (para llegar al lado de una persona o un objeto). */
+const vecinosLibres = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => libre(a, b));
+function irA(metas, meta) {
+  const j = ciu.jugador;
+  const ruta = caminoCiudad([j.x, j.y], metas);
+  if (!ruta) return false;
+  j.ruta = ruta; j.meta = meta;
+  if (!ruta.length) llegar();
+  return true;
+}
+function irAPersona(p) { irA(vecinosLibres(p.x, p.y), { persona: p }); }
+function irALugar(id) {
+  const l = lugarCiudad(id);
+  const p = ciu.personas.find(x => x.lugar === id || (id === 'casa' && x.id === 'mama'));
+  hablar('Vamos ' + l.ir);
+  if (p) irAPersona(p); else irA(libre(l.x, l.y) ? [[l.x, l.y]] : vecinosLibres(l.x, l.y), { lugar: l });
+}
+function llegar() {
+  const m = ciu.jugador.meta; ciu.jugador.meta = null;
+  if (!m) return;
+  if (m.persona) {
+    const p = m.persona, j = ciu.jugador;
+    j.dir = p.x > j.x ? 'e' : p.x < j.x ? 'w' : p.y > j.y ? 's' : 'n';
+    p.dir = j.x > p.x ? 'e' : j.x < p.x ? 'w' : j.y > p.y ? 's' : 'n';
+    abrirDialogo(p);
+  } else if (m.lugar) hablar(m.lugar.nombre);
+}
+
+/* ----- Conversación ----- */
+function abrirDialogo(p) {
+  const d = p.dialogo();
+  ciu.dialogo = { persona: p, texto: d.texto, opciones: d.opciones, respondiendo: false };
+  hablar(d.texto);
+  pintarPanelesCiudad();
+}
+function responderCiudad(i) {
+  const dl = ciu.dialogo; if (!dl || dl.respondiendo) return;
+  const o = dl.opciones[i]; if (!o) return;
+  dl.respondiendo = true;
+  hablar(o.palabra);   // lo que él dice
+  registrarEvento({ simbolo: 'ciudad:' + dl.persona.id, etiqueta: `juego melipilla: ${dl.persona.nombre} – ${o.palabra}`, origen: 'juego', juego: 'ciudad', nota: 'correcto' });
+  if (o.da && !ciu.mochila.includes(o.da)) { ciu.mochila.push(o.da); if (ciu.mochila.length > 6) ciu.mochila.shift(); sonido('poner'); }
+  if (o.acepta) ciu.encargo = o.acepta;
+  if (o.cancela) ciu.encargo = null;
+  let fin = false;
+  if (o.entrega && ciu.encargo) {
+    ciu.mochila = ciu.mochila.filter(c => c !== ciu.encargo.cosa);
+    registrarFin('ciudad', 'trajo ' + COSAS_CIUDAD[ciu.encargo.cosa].nombre);
+    ciu.encargo = null; ciu.nEncargo++; fin = true;
+  }
+  dl.ultima = o;
+  pintarPanelesCiudad();
+  setTimeout(() => {
+    if (ciu.dialogo !== dl) return;
+    if (fin) sonido('fin');
+    hablar(o.resp);
+    // La persona sigue la conversación con sus opciones de nuevo (actualizadas).
+    const d = dl.persona.dialogo();
+    Object.assign(dl, { texto: o.resp, opciones: d.opciones, respondiendo: false });
+    pintarPanelesCiudad();
+  }, 1300);
+}
+function cerrarDialogo() { if (ciu.dialogo) { hablar('chao'); ciu.dialogo = null; pintarPanelesCiudad(); } }
+
+/* ----- Dibujo (isométrico) ----- */
+function proy(x, y, z) {
+  return [(x - y) * ciu.tw / 2 + ciu.ox, (x + y) * ciu.th / 2 - z * ciu.bh + ciu.oy];
+}
+function oscurecer(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = s => Math.round(((n >> s) & 255) * f);
+  return `rgb(${c(16)},${c(8)},${c(0)})`;
+}
+function poligono(ctx, pts, relleno, borde) {
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath(); ctx.fillStyle = relleno; ctx.fill();
+  if (borde) { ctx.strokeStyle = borde; ctx.lineWidth = 1; ctx.stroke(); }
+}
+/** Bloque rectangular (prisma) de (x0,y0) a (x1,y1), de altura z0 a z1. caras: qué caras laterales dibujar. */
+function prisma(ctx, x0, y0, x1, y1, z0, z1, color, caras = { s: true, e: true, top: true }, borde = 'rgba(0,0,0,.28)') {
+  if (caras.s) poligono(ctx, [proy(x0, y1, z0), proy(x1, y1, z0), proy(x1, y1, z1), proy(x0, y1, z1)], oscurecer(color, 0.82), borde);
+  if (caras.e) poligono(ctx, [proy(x1, y0, z0), proy(x1, y1, z0), proy(x1, y1, z1), proy(x1, y0, z1)], oscurecer(color, 0.66), borde);
+  if (caras.top !== false) poligono(ctx, [proy(x0, y0, z1), proy(x1, y0, z1), proy(x1, y1, z1), proy(x0, y1, z1)], color, borde);
+}
+function alturaEdif(b, x, y) {
+  const t = b.torre;
+  return t && x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h ? t.alto : b.alto;
+}
+function dibujarSuelo(ctx, x, y) {
+  const t = ciu.suelo[y * CIUDAD_W + x];
+  let c = TIPOS_SUELO[t];
+  if (t === 'pasto') c = (x * 7 + y * 13) % 5 === 0 ? '#73A83C' : (x + y) % 2 ? '#7CB342' : '#81B847';
+  if (t === 'plaza') c = (x + y) % 2 ? '#DCCFB4' : '#D2C3A4';
+  poligono(ctx, [proy(x, y, 0), proy(x + 1, y, 0), proy(x + 1, y + 1, 0), proy(x, y + 1, 0)], c, t === 'pasto' ? null : 'rgba(0,0,0,.12)');
+  // Paso de cebra: franjas blancas en el asfalto junto a las esquinas.
+  if (t === 'calle') {
+    const vert = CALLES_CIUDAD.some(k => k.eje === 'x' && (x === k.a || x === k.a + 1));
+    const hori = CALLES_CIUDAD.some(k => k.eje === 'y' && (y === k.a || y === k.a + 1));
+    const cerca = (v, eje) => CALLES_CIUDAD.some(k => k.eje === eje && (v === k.a - 2 || v === k.a + 3));
+    if (vert && !hori && cerca(y, 'y')) for (let i = 0; i < 3; i++) poligono(ctx, [proy(x + 0.1, y + 0.15 + i * 0.3, 0), proy(x + 0.9, y + 0.15 + i * 0.3, 0), proy(x + 0.9, y + 0.3 + i * 0.3, 0), proy(x + 0.1, y + 0.3 + i * 0.3, 0)], '#F5F5F5');
+    if (hori && !vert && cerca(x, 'x')) for (let i = 0; i < 3; i++) poligono(ctx, [proy(x + 0.15 + i * 0.3, y + 0.1, 0), proy(x + 0.3 + i * 0.3, y + 0.1, 0), proy(x + 0.3 + i * 0.3, y + 0.9, 0), proy(x + 0.15 + i * 0.3, y + 0.9, 0)], '#F5F5F5');
+  }
+}
+function dibujarEdifTile(ctx, b, x, y) {
+  const h = alturaEdif(b, x, y);
+  const vecinoS = enMapa(x, y + 1) && ciu.edif[(y + 1) * CIUDAD_W + x] === b ? alturaEdif(b, x, y + 1) : 0;
+  const vecinoE = enMapa(x + 1, y) && ciu.edif[y * CIUDAD_W + x + 1] === b ? alturaEdif(b, x + 1, y) : 0;
+  if (vecinoS < h) prisma(ctx, x, y, x + 1, y + 1, vecinoS, h, b.pared, { s: true, e: false, top: false });
+  if (vecinoE < h) prisma(ctx, x, y, x + 1, y + 1, vecinoE, h, b.pared, { s: false, e: true, top: false });
+  prisma(ctx, x, y, x + 1, y + 1, 0, h, b.techo, { s: false, e: false, top: true });
+  // Ventanas en cada piso y puerta en la planta baja.
+  const [fx, fy] = b.puerta ? frenteDe(b) : [-1, -1];
+  const esPuertaS = b.puerta === 's' && x === fx && y === fy - 1, esPuertaE = b.puerta === 'e' && x === fx - 1 && y === fy;
+  for (let z = vecinoS; z < h; z++) {
+    if (z === 0 && esPuertaS) poligono(ctx, [proy(x + 0.3, y + 1, 0), proy(x + 0.7, y + 1, 0), proy(x + 0.7, y + 1, 0.75), proy(x + 0.3, y + 1, 0.75)], '#5D4037');
+    else if (b.nombre) poligono(ctx, [proy(x + 0.3, y + 1, z + 0.35), proy(x + 0.7, y + 1, z + 0.35), proy(x + 0.7, y + 1, z + 0.75), proy(x + 0.3, y + 1, z + 0.75)], '#90CAF9', 'rgba(0,0,0,.35)');
+  }
+  for (let z = vecinoE; z < h; z++) {
+    if (z === 0 && esPuertaE) poligono(ctx, [proy(x + 1, y + 0.3, 0), proy(x + 1, y + 0.7, 0), proy(x + 1, y + 0.7, 0.75), proy(x + 1, y + 0.3, 0.75)], '#5D4037');
+    else if (b.nombre) poligono(ctx, [proy(x + 1, y + 0.3, z + 0.35), proy(x + 1, y + 0.7, z + 0.35), proy(x + 1, y + 0.7, z + 0.75), proy(x + 1, y + 0.3, z + 0.75)], '#64B5F6', 'rgba(0,0,0,.35)');
+  }
+}
+function dibujarObjeto(ctx, o) {
+  const { x, y } = o;
+  switch (o.t) {
+    case 'arbol': prisma(ctx, x + 0.4, y + 0.4, x + 0.6, y + 0.6, 0, 1, '#795548'); prisma(ctx, x + 0.05, y + 0.05, x + 0.95, y + 0.95, 1, 2, '#388E3C'); break;
+    case 'pileta': prisma(ctx, x, y, x + 1, y + 1, 0, 0.35, '#B0BEC5', { s: true, e: true, top: false }); prisma(ctx, x + 0.08, y + 0.08, x + 0.92, y + 0.92, 0.3, 0.32, '#4FC3F7', { top: true });
+      if (x === 16 && y === 16) prisma(ctx, x - 0.2, y - 0.2, x + 0.2, y + 0.2, 0.3, 1.1, '#CFD8DC'); break;
+    case 'banca': prisma(ctx, x + 0.15, y + 0.3, x + 0.85, y + 0.7, 0, 0.35, '#8D6E63'); break;
+    case 'columpio': prisma(ctx, x + 0.05, y + 0.45, x + 0.15, y + 0.55, 0, 1.6, '#E53935'); prisma(ctx, x + 0.85, y + 0.45, x + 0.95, y + 0.55, 0, 1.6, '#E53935');
+      prisma(ctx, x + 0.05, y + 0.45, x + 0.95, y + 0.55, 1.6, 1.7, '#E53935'); prisma(ctx, x + 0.35, y + 0.4, x + 0.65, y + 0.6, 0.4, 0.5, '#FDD835'); break;
+    case 'tobogan': prisma(ctx, x + 0.1, y + 0.1, x + 0.9, y + 0.4, 0, 1.2, '#1E88E5'); prisma(ctx, x + 0.2, y + 0.4, x + 0.8, y + 0.9, 0, 0.5, '#FDD835'); break;
+    case 'arenero': prisma(ctx, x, y, x + 1, y + 1, 0, 0.12, '#FFE082'); break;
+    case 'puesto': prisma(ctx, x + 0.1, y + 0.2, x + 0.9, y + 0.8, 0, 0.7, '#A1887F'); prisma(ctx, x, y + 0.1, x + 1, y + 0.9, 1.3, 1.45, o.color);
+      prisma(ctx, x + 0.2, y + 0.3, x + 0.8, y + 0.7, 0.7, 0.85, o.color === '#43A047' ? '#E53935' : '#43A047'); break;
+    case 'auto': prisma(ctx, x + 0.12, y + 0.15, x + 0.88, y + 0.85, 0.1, 0.55, o.color); prisma(ctx, x + 0.25, y + 0.25, x + 0.75, y + 0.75, 0.55, 0.9, '#B3E5FC'); break;
+    case 'bomba': prisma(ctx, x, y + 0.15, x + 1, y + 0.85, 0.1, 0.9, '#D32F2F'); if (x === 27) prisma(ctx, x + 0.1, y + 0.25, x + 0.5, y + 0.75, 0.9, 1.2, '#B3E5FC');
+      else prisma(ctx, x + 0.1, y + 0.4, x + 0.9, y + 0.6, 0.9, 1.0, '#BDBDBD'); break;
+  }
+}
+const PIEL = '#F1C27D';
+/** Persona de bloques: piernas, cuerpo, cabeza con pelo, y ojos hacia donde mira. */
+function dibujarPersona(ctx, cx, cy, ropa, pelo, dir, alfa = 1) {
+  ctx.globalAlpha = alfa;
+  prisma(ctx, cx - 0.16, cy - 0.12, cx + 0.16, cy + 0.12, 0, 0.5, '#37474F');
+  prisma(ctx, cx - 0.22, cy - 0.15, cx + 0.22, cy + 0.15, 0.5, 1.05, ropa);
+  prisma(ctx, cx - 0.2, cy - 0.2, cx + 0.2, cy + 0.2, 1.05, 1.45, PIEL);
+  prisma(ctx, cx - 0.21, cy - 0.21, cx + 0.21, cy + 0.21, 1.4, 1.5, pelo);
+  ctx.fillStyle = '#212121';
+  const ojo = (pts) => poligono(ctx, pts, '#212121');
+  if (dir === 's') for (const dx of [-0.1, 0.06]) ojo([proy(cx + dx, cy + 0.2, 1.22), proy(cx + dx + 0.05, cy + 0.2, 1.22), proy(cx + dx + 0.05, cy + 0.2, 1.3), proy(cx + dx, cy + 0.2, 1.3)]);
+  if (dir === 'e') for (const dy of [-0.1, 0.06]) ojo([proy(cx + 0.2, cy + dy, 1.22), proy(cx + 0.2, cy + dy + 0.05, 1.22), proy(cx + 0.2, cy + dy + 0.05, 1.3), proy(cx + 0.2, cy + dy, 1.3)]);
+  ctx.globalAlpha = 1;
+}
+function dibujarPerro(ctx, cx, cy, dir) {
+  const largoX = dir === 'e' || dir === 'w';
+  const [ax, ay] = largoX ? [0.3, 0.13] : [0.13, 0.3];
+  prisma(ctx, cx - ax, cy - ay, cx + ax, cy + ay, 0.15, 0.45, '#A1887F');
+  const hx = dir === 'e' ? 0.3 : dir === 'w' ? -0.3 : 0, hy = dir === 's' ? 0.3 : dir === 'n' ? -0.3 : 0;
+  prisma(ctx, cx + hx - 0.12, cy + hy - 0.12, cx + hx + 0.12, cy + hy + 0.12, 0.35, 0.65, '#8D6E63');
+}
+function etiqueta(ctx, texto, x, y, z, fondo = 'rgba(255,255,255,.92)', destino = null) {
+  const [sx, sy] = proy(x, y, z);
+  ctx.font = `700 ${Math.round(13 * ciu.z)}px system-ui, sans-serif`;
+  const w = ctx.measureText(texto).width + 12 * ciu.z, h = 20 * ciu.z;
+  ctx.fillStyle = fondo; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(sx - w / 2, sy - h, w, h, 6) : ctx.rect(sx - w / 2, sy - h, w, h); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#1B1B1B'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(texto, sx, sy - h / 2 + 1);
+  if (destino) ciu.etiquetas.push({ x0: sx - w / 2, y0: sy - h, x1: sx + w / 2, y1: sy, destino });
+}
+function dibujarCiudad() {
+  const ctx = ciu.ctx, W = ciu.ancho, H = ciu.alto;
+  ctx.setTransform(ciu.dpr, 0, 0, ciu.dpr, 0, 0);
+  ctx.fillStyle = '#BFE3F5'; ctx.fillRect(0, 0, W, H);
+  ciu.tw = 64 * ciu.z; ciu.th = 32 * ciu.z; ciu.bh = 30 * ciu.z;
+  ciu.ox = 0; ciu.oy = 0;
+  const [cx, cy] = proy(ciu.cam.x + 0.5, ciu.cam.y + 0.5, 0);
+  ciu.ox = W / 2 - cx; ciu.oy = H / 2 - cy;
+  const visible = (x, y, alto = 8) => { const [sx, sy] = proy(x + 0.5, y + 0.5, 0); return sx > -ciu.tw && sx < W + ciu.tw && sy > -ciu.th && sy < H + alto * ciu.bh + ciu.th; };
+  // 1. Suelo
+  for (let y = 0; y < CIUDAD_H; y++) for (let x = 0; x < CIUDAD_W; x++) if (visible(x, y, 1)) dibujarSuelo(ctx, x, y);
+  // 2. Cosas con altura, de atrás hacia adelante
+  const cosas = [];
+  for (let y = 0; y < CIUDAD_H; y++) for (let x = 0; x < CIUDAD_W; x++) {
+    if (!visible(x, y)) continue;
+    const k = y * CIUDAD_W + x, b = ciu.edif[k], o = ciu.objetos.get(k);
+    if (b) cosas.push({ p: x + y + 2, f: () => dibujarEdifTile(ctx, b, x, y) });
+    else if (o) cosas.push({ p: x + y + 2, f: () => dibujarObjeto(ctx, o) });
+  }
+  for (const p of ciu.personas) cosas.push({ p: p.px + p.py + 1.5, f: () => dibujarPersona(ctx, p.px + 0.5, p.py + 0.5, p.ropa, p.pelo, p.dir) });
+  const pe = ciu.perro; cosas.push({ p: pe.px + pe.py + 1.5, f: () => dibujarPerro(ctx, pe.px + 0.5, pe.py + 0.5, pe.dir) });
+  const j = ciu.jugador;
+  cosas.push({ p: j.px + j.py + 1.5, f: () => dibujarPersona(ctx, j.px + 0.5, j.py + 0.5, '#1E66D0', '#4E342E', j.dir) });
+  cosas.sort((a, b) => a.p - b.p);
+  for (const c of cosas) c.f();
+  // 3. Él siempre a la vista: silueta suave encima (por si queda detrás de un edificio).
+  dibujarPersona(ctx, j.px + 0.5, j.py + 0.5, '#1E66D0', '#4E342E', j.dir, 0.3);
+  // 4. Letreros: lugares, calles, personas y la estrella del encargo.
+  ciu.etiquetas = [];
+  for (const b of EDIFICIOS_CIUDAD) if (b.nombre) {
+    const [fx, fy] = frenteDe(b);
+    if (visible(fx, fy)) etiqueta(ctx, `${b.emoji} ${b.nombre}`, b.x + b.w / 2, b.y + b.h / 2, (b.torre ? b.torre.alto : b.alto) + 0.8, 'rgba(255,255,255,.92)', { lugar: b.id });
+  }
+  if (visible(15, 13)) etiqueta(ctx, '⛲ Plaza de Armas', 16, 12.4, 0.2);
+  if (visible(27, 25)) etiqueta(ctx, '🛝 Parque', 28, 25, 2.2);
+  if (visible(27, 36)) etiqueta(ctx, '🍎 Feria', 27.5, 36.5, 2);
+  for (const c of CALLES_CIUDAD) for (const t of [5, 17, 28]) {
+    const [x, y] = c.eje === 'x' ? [c.a + 1, t] : [t, c.a + 1];
+    if (visible(x, y, 1)) etiqueta(ctx, 'Calle ' + c.nombre, x, y, 0.05, 'rgba(255,248,200,.95)');
+  }
+  const meta = ciu.encargo ? ciu.personas.find(p => p.id === (ciu.mochila.includes(ciu.encargo.cosa) ? 'mama' : ciu.encargo.quien)) : null;
+  for (const p of ciu.personas) if (visible(p.x, p.y, 2)) etiqueta(ctx, (p === meta ? '⭐ ' : '') + p.nombre, p.px + 0.5, p.py + 0.5, 1.95, p === meta ? 'rgba(255,236,150,.97)' : 'rgba(255,255,255,.85)');
+}
+
+/* ----- Movimiento ----- */
+const PASOS = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+function avanzar(ent, dt, vel) {
+  if (!ent.ruta.length) return false;
+  const [tx, ty] = ent.ruta[0];
+  const dx = tx - ent.px, dy = ty - ent.py, d = Math.hypot(dx, dy);
+  ent.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : (dy > 0 ? 's' : 'n');
+  const paso = vel * dt;
+  if (d <= paso) { ent.px = tx; ent.py = ty; ent.x = tx; ent.y = ty; ent.ruta.shift(); return !ent.ruta.length; }
+  ent.px += dx / d * paso; ent.py += dy / d * paso;
+  return false;
+}
+function cuadroCiudad(t) {
+  if (!ciu.lienzo || !document.body.contains(ciu.lienzo) || estado.vista !== 'juegos' || juegos.actual !== 'ciudad') { ciu.anim = 0; return; }
+  const dt = Math.min(0.05, (t - (ciu.ultimo || t)) / 1000); ciu.ultimo = t;
+  const j = ciu.jugador;
+  if (!j.ruta.length && ciu.mover && !ciu.dialogo) {
+    const [dx, dy] = PASOS[ciu.mover];
+    j.dir = ciu.mover;
+    if (libre(j.x + dx, j.y + dy)) j.ruta = [[j.x + dx, j.y + dy]];
+  }
+  if (avanzar(j, dt, 4) && j.meta) llegar();
+  // El perro pasea solo por la plaza.
+  const pe = ciu.perro;
+  if (!pe.ruta.length) {
+    pe.espera -= dt;
+    if (pe.espera <= 0) {
+      const opciones = vecinosLibres(pe.x, pe.y).filter(([x, y]) => x >= 11 && x <= 20 && y >= 11 && y <= 20 && !(x === j.x && y === j.y));
+      if (opciones.length) pe.ruta = [opciones[Math.floor(Math.random() * opciones.length)]];
+      pe.espera = 0.6 + Math.random() * 1.8;
+    }
+  } else avanzar(pe, dt, 1.6);
+  ciu.cam.x += (j.px - ciu.cam.x) * Math.min(1, dt * 5);
+  ciu.cam.y += (j.py - ciu.cam.y) * Math.min(1, dt * 5);
+  dibujarCiudad();
+  ciu.anim = requestAnimationFrame(cuadroCiudad);
+}
+
+/* ----- Toques sobre la ciudad ----- */
+function aMapa(sx, sy, z) {
+  const X = (sx - ciu.ox) / (ciu.tw / 2), Y = (sy - ciu.oy + z * ciu.bh) / (ciu.th / 2);
+  return [Math.floor((X + Y) / 2), Math.floor((Y - X) / 2)];
+}
+function tocarCiudad(e) {
+  if (ciu.dialogo) return;
+  const r = ciu.lienzo.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+  // 1. ¿Una persona o el perro?
+  const golpe = (ent) => { const [ax, ay] = proy(ent.px + 0.5, ent.py + 0.5, 0), [, by] = proy(ent.px + 0.5, ent.py + 0.5, 1.6);
+    return Math.abs(sx - ax) < ciu.tw * 0.35 && sy <= ay + ciu.th * 0.3 && sy >= by; };
+  const p = ciu.personas.filter(golpe).sort((a, b) => (b.px + b.py) - (a.px + a.py))[0];
+  if (p) { irAPersona(p); return; }
+  if (golpe(ciu.perro)) { hablar('guau guau'); return; }
+  // 2. ¿Un letrero de lugar?
+  const et = ciu.etiquetas.find(q => sx >= q.x0 && sx <= q.x1 && sy >= q.y0 && sy <= q.y1);
+  if (et) { irALugar(et.destino.lugar); return; }
+  // 3. ¿Un edificio? (se busca desde arriba: lo más cercano a la vista)
+  for (let z = 7.5; z >= 0; z -= 0.25) {
+    const [x, y] = aMapa(sx, sy, z);
+    if (!enMapa(x, y)) continue;
+    const b = ciu.edif[y * CIUDAD_W + x];
+    if (b && alturaEdif(b, x, y) >= z) { if (b.nombre) irALugar(b.id); return; }
+  }
+  // 4. El suelo: caminar hasta ahí (o al lado, si hay algo).
+  const [x, y] = aMapa(sx, sy, 0);
+  if (!enMapa(x, y)) return;
+  irA(libre(x, y) ? [[x, y]] : vecinosLibres(x, y), null);
+}
+
+/* ----- Pantalla del juego ----- */
+function htmlCiudad() {
+  const lugares = LUGARES_CIUDAD.map(l => `<button class="boton lugar-ciudad" data-ciudad-ir="${l.id}" aria-label="Ir a ${escaparHTML(l.nombre)}">
+      <span class="emoji" aria-hidden="true">${l.emoji}</span><span>${escaparHTML(l.nombre)}</span></button>`).join('');
+  return `<div class="ciudad">
+    <div class="ciudad-estado" aria-live="polite"></div>
+    <div class="ciudad-mundo">
+      <div id="lugar-lienzo-ciudad"></div>
+      <div class="ciudad-flechas" role="group" aria-label="Caminar">
+        <button class="boton" data-mover="w" aria-label="Caminar arriba a la izquierda">↖</button>
+        <button class="boton" data-mover="n" aria-label="Caminar arriba a la derecha">↗</button>
+        <button class="boton" data-mover="s" aria-label="Caminar abajo a la izquierda">↙</button>
+        <button class="boton" data-mover="e" aria-label="Caminar abajo a la derecha">↘</button>
+      </div>
+      <div class="ciudad-dialogo" hidden></div>
+    </div>
+    <div class="ciudad-lugares" role="group" aria-label="Lugares">${lugares}</div>
+  </div>`;
+}
+function pintarPanelesCiudad() {
+  const est = $('#vista-juegos .ciudad-estado');
+  if (est) {
+    const e = ciu.encargo;
+    const encargo = e ? `<span class="encargo">⭐ Mamá pidió: <span class="emoji" aria-hidden="true">${COSAS_CIUDAD[e.cosa].emoji}</span> ${COSAS_CIUDAD[e.cosa].nombre}</span>`
+      : '<span>Toca el suelo, un lugar o una persona para caminar.</span>';
+    const mochila = ciu.mochila.length ? `<span class="mochila">🎒 ${ciu.mochila.map(c => `<span class="emoji" title="${COSAS_CIUDAD[c].nombre}">${COSAS_CIUDAD[c].emoji}</span>`).join('')}</span>` : '';
+    est.innerHTML = encargo + mochila;
+  }
+  const dlg = $('#vista-juegos .ciudad-dialogo');
+  if (!dlg) return;
+  const d = ciu.dialogo;
+  dlg.hidden = !d;
+  if (!d) { dlg.innerHTML = ''; return; }
+  const yo = d.respondiendo && d.ultima ? `<p class="yo-digo"><span class="emoji" aria-hidden="true">${d.ultima.emoji}</span> ${escaparHTML(d.ultima.palabra)}</p>` : '';
+  dlg.innerHTML = `<div class="quien"><b>${escaparHTML(d.persona.nombre)}:</b> <span class="dice">${escaparHTML(d.texto)}</span>
+      <button class="boton" data-ciudad="repetir" aria-label="Escuchar otra vez">🔊</button></div>${yo}
+    <div class="ciudad-opciones">${d.opciones.map((o, i) => `<button class="boton opcion-ciudad" data-ciudad-op="${i}" ${d.respondiendo ? 'disabled' : ''}>
+      <span class="emoji" aria-hidden="true">${o.emoji}</span><span>${escaparHTML(o.palabra)}</span></button>`).join('')}
+      <button class="boton opcion-ciudad" data-ciudad="chao"><span class="emoji" aria-hidden="true">👋</span><span>chao</span></button></div>`;
+}
+function montarCiudad() {
+  const lugar = $('#lugar-lienzo-ciudad');
+  if (!lugar) return;
+  if (!ciu.lienzo) {
+    const c = document.createElement('canvas');
+    c.className = 'lienzo-ciudad';
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Ciudad de Melipilla para recorrer');
+    c.addEventListener('click', tocarCiudad);
+    ciu.lienzo = c; ciu.ctx = c.getContext('2d');
+  }
+  lugar.replaceWith(ciu.lienzo);
+  const mundo = $('#vista-juegos .ciudad-mundo'), barra = $('#vista-juegos .ciudad-lugares');
+  const alto = Math.max(260, innerHeight - mundo.getBoundingClientRect().top - (barra ? barra.offsetHeight + 16 : 10));
+  const ancho = mundo.clientWidth;
+  ciu.dpr = Math.min(2, devicePixelRatio || 1);
+  Object.assign(ciu.lienzo, { width: Math.round(ancho * ciu.dpr), height: Math.round(alto * ciu.dpr) });
+  ciu.lienzo.style.width = ancho + 'px'; ciu.lienzo.style.height = alto + 'px';
+  ciu.ancho = ancho; ciu.alto = alto;
+  ciu.z = Math.max(0.85, Math.min(1.6, Math.min(ancho, alto) / 520));
+  // Flechas: se mantienen apretadas para caminar.
+  for (const b of $$('#vista-juegos [data-mover]')) {
+    const soltar = () => { if (ciu.mover === b.dataset.mover) ciu.mover = null; };
+    b.addEventListener('pointerdown', ev => { ev.preventDefault(); ciu.mover = b.dataset.mover; try { b.setPointerCapture(ev.pointerId); } catch (_) {} });
+    b.addEventListener('pointerup', soltar); b.addEventListener('pointercancel', soltar); b.addEventListener('lostpointercapture', soltar);
+  }
+  pintarPanelesCiudad();
+  dibujarCiudad();
+  if (!ciu.anim) { ciu.ultimo = 0; ciu.anim = requestAnimationFrame(cuadroCiudad); }
+}
+function accionCiudad(btn) {
+  const d = btn.dataset;
+  if (d.ciudadIr) { ciu.dialogo = null; pintarPanelesCiudad(); irALugar(d.ciudadIr); return; }
+  if (d.ciudadOp !== undefined) { responderCiudad(Number(d.ciudadOp)); return; }
+  if (d.ciudad === 'chao') { cerrarDialogo(); return; }
+  if (d.ciudad === 'repetir' && ciu.dialogo) hablar(ciu.dialogo.texto);
+}
+// Teclado (computador): flechas para caminar.
+addEventListener('keydown', e => {
+  if (estado.vista !== 'juegos' || juegos.actual !== 'ciudad' || ciu.dialogo) return;
+  const m = { ArrowUp: 'n', ArrowDown: 's', ArrowLeft: 'w', ArrowRight: 'e' }[e.key];
+  if (m) { ciu.mover = m; e.preventDefault(); }
+});
+addEventListener('keyup', e => { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) ciu.mover = null; });
+
+
 /* ---------- 10b.6 Tabla de juegos: cada uno sabe crearse, dibujarse y responder ---------- */
 const J = {
   emociones: { nuevo: () => nuevoEmparejar('emociones'), listo: () => !!emp.emociones, html: () => htmlEmparejar('emociones'),
@@ -3112,7 +3694,8 @@ const J = {
   numeros: { nuevo: nuevaCuenta, listo: () => num.opciones.length > 0, html: htmlCuenta, opcion: elegirNumero },
   letras: { nuevo: () => { letras.texto = ''; }, listo: () => true, html: htmlLetras },
   rompecabezas: { nuevo: nuevoRompe, listo: () => rompe.piezas.length > 0, html: htmlRompe, soltar: intentarRompe },
-  colorear: { nuevo: nuevoColorear, listo: () => !!(col.lienzo || col.cargando || col.error), html: htmlColorear }
+  colorear: { nuevo: nuevoColorear, listo: () => !!(col.lienzo || col.cargando || col.error), html: htmlColorear },
+  ciudad: { nuevo: nuevaCiudad, listo: () => !!ciu.jugador, html: htmlCiudad }
 };
 
 function renderJuego() {
@@ -3134,12 +3717,15 @@ function renderJuego() {
     <div class="juego-encabezado">
       <button class="boton" data-volver aria-label="Volver a los juegos">◀<span class="txt-largo"> Juegos</span></button>
       <h2>${escaparHTML(titulo)}</h2>${niveles}
-      ${a === 'letras' ? '' : a === 'colorear'
+      ${a === 'letras' ? '' : a === 'ciudad'
+        ? '<button class="boton" data-juego="nuevo" aria-label="Empezar de nuevo en la casa">🏠<span class="txt-largo"> Empezar</span></button>'
+        : a === 'colorear'
         ? '<button class="boton" data-juego="nuevo" aria-label="Empezar de nuevo, dibujo en blanco">🗑<span class="txt-largo"> En blanco</span></button>'
         : '<button class="boton" data-juego="nuevo" aria-label="Otra vez">↺<span class="txt-largo"> Otra vez</span></button>'}
     </div>
     <div class="juego-cuerpo juego-${a}">${J[a].html()}</div>`;
   if (a === 'colorear') montarLienzo();
+  if (a === 'ciudad') montarCiudad();
   const escrito = $('#vista-juegos .letras-escritas');
   if (escrito) escrito.scrollTop = escrito.scrollHeight;   // siempre a la vista lo último que escribió
   if (a === 'rompecabezas') {
@@ -3226,6 +3812,7 @@ function conectarJuego() {
     if (d.opcion !== undefined && J[a].opcion) { J[a].opcion(d.opcion); renderJuego(); reenfocar(btn); return; }
     if (d.num === 'decir') { hablar(textoCuenta(num.a, num.op, num.b) + (num.resuelto ? ' es ' + num.r : '')); return; }
     if (a === 'letras' && (d.letra || d.letras || d.palabra !== undefined)) { accionLetras(btn); renderJuego(); reenfocar(btn); return; }
+    if (a === 'ciudad' && (d.ciudadIr || d.ciudadOp !== undefined || d.ciudad)) { accionCiudad(btn); return; }
     if (a === 'colorear' && (d.color || d.colorearImg || d.colorear)) { accionColorear(btn); renderJuego(); reenfocar(btn); return; }
     if (d.rompeImg) { rompe.imagen = d.rompeImg; juegos.seleccion = null; nuevoRompe(); renderJuego(); reenfocar(btn); return; }
     if (d.rompe === 'pista') { rompe.pista = !rompe.pista; renderJuego(); reenfocar(btn); }
@@ -3234,7 +3821,7 @@ function conectarJuego() {
   let espera = null;
   addEventListener('resize', () => {
     clearTimeout(espera);
-    espera = setTimeout(() => { rompe.ajuste = 0; if (estado.vista === 'juegos' && (juegos.actual === 'rompecabezas' || juegos.actual === 'colorear')) renderJuego(); }, 200);
+    espera = setTimeout(() => { rompe.ajuste = 0; if (estado.vista === 'juegos' && (juegos.actual === 'rompecabezas' || juegos.actual === 'colorear' || juegos.actual === 'ciudad')) renderJuego(); }, 200);
   });
 }
 
@@ -3554,6 +4141,7 @@ function generarTextoResumen() {
     const o = j.porJuego[g.id];
     if (g.id === 'letras') return `Letras: ${o.fin} lecturas${o.intentos ? `, copió bien ${o.correctos}/${o.intentos} palabras` : ''}`;
     if (g.id === 'colorear') return `Colorear: ${o.fin} dibujos terminados`;
+    if (g.id === 'ciudad') return `Melipilla: ${o.intentos} respuestas a personas, ${o.fin} encargos cumplidos`;
     return `${g.nombre}: ${o.fin} completados, aciertos ${o.correctos}/${o.intentos} (${pct(o.correctos, o.intentos)}%)`;
   });
   if (otros.length) L.push('Otros juegos: ' + otros.join('; ') + '.');
@@ -3850,7 +4438,7 @@ async function iniciar() {
 
 /* Acceso para pruebas automáticas (no envía nada a ninguna parte). */
 window.TeComunico = { get config() { return config; }, get registro() { return registro; }, estado, mostrarVista, mostrarPanel, generarCSV, generarTextoResumen,
-  juegos: { estado: juegos, pat, num, letras, rompe, emp, col, abrirJuego, sonidosHechos, pintarZona } };
+  juegos: { estado: juegos, pat, num, letras, rompe, emp, col, ciu, abrirJuego, sonidosHechos, pintarZona, irALugar, responderCiudad, caminoCiudad } };
 
 iniciar();
 </script>

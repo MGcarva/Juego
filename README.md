@@ -8,7 +8,7 @@ con un niño de 6 años, autista y no verbal. Funciona **sin internet**, y
 
 | Archivo | Para qué sirve |
 |---|---|
-| `index.html` | Tablero, página "Quiero hacer", agenda visual, 7 juegos (emociones, figuras, ¿qué sigue?, letras, sumas y restas, rompecabezas, colorear), recordatorios de agua y comida, registro y resumen. Es un solo archivo. |
+| `index.html` | Tablero, página "Quiero hacer", agenda visual, 8 juegos (emociones, figuras, ¿qué sigue?, letras, sumas y restas, rompecabezas, colorear y Melipilla), recordatorios de agua y comida, registro y resumen. Es un solo archivo. |
 | `material-imprimible.pdf` | 14 hojas tamaño carta: tablero de 8, tablero completo, "Quiero hacer", tarjetas recortables, agenda, juego de sombras, hoja de registro y guía para la familia y el colegio. |
 | `assets/pictogramas/` | Aquí van los pictogramas ARASAAC (u otros) para reemplazar los emoji. |
 | `assets/fotos/` | Fotos propias (opcional). |
@@ -140,6 +140,14 @@ español en *Ajustes → Accesibilidad → Texto a voz* (Android) y elígela en
     - Si cambia de dibujo y vuelve, lo pintado sigue ahí mientras la página esté abierta. Al cerrarla se pierde (guárdalo antes con 💾).
     - Dibujos (11): tractor en el campo, tractor con fardos, Rayo McQueen, amigos de Cars, animales en la jungla, aviones y nubes, iglesia y calle, y pasados a blanco y negro desde los rompecabezas: Cars, señales de tránsito, tractor azul y Ministerio de Salud.
     - Funciona desde internet (https://mgcarva.github.io/Juego/). Si se abre `index.html` como archivo, el navegador no deja pintar y el juego lo avisa.
+  - **🏙️ Melipilla:** una ciudad de bloques (vista desde arriba en diagonal, la cámara no gira) para pasear y conversar con personas.
+    - **Para caminar:** tocar el suelo, un edificio o una persona (camina solo hasta ahí); mantener apretada una flecha ↖ ↗ ↙ ↘; o tocar un lugar en la barra de abajo (Casa, Plaza, Súper, Pan, Helados, Feria, Parque, Colegio, Hospital, Bomberos, Catedral). La voz dice "Vamos a la plaza de armas".
+    - **Conversar:** al llegar donde una persona, ella saluda en voz alta y aparecen respuestas con dibujo, como en el tablero. Al tocar una, la voz la dice ("pan", "me duele", "contento") y la persona contesta. 🔊 repite lo que dijo la persona y 👋 chao cierra la conversación.
+    - **Personas:** mamá (en la casa), cajera del supermercado, panadero, heladera, feriante, enfermera del hospital, profesora del colegio, bombero, un niño en el parque, una señora en la plaza, Don Pedro en la catedral y el guardia de la municipalidad. También hay un perro que pasea por la plaza (al tocarlo dice "guau guau").
+    - **Encargos:** mamá pide algo ("¿Me traes pan?"). Si él responde 👍 sí, arriba aparece ⭐ el encargo y una estrella sobre quien lo vende. Lo recibe en la tienda (va a la 🎒 mochila) y al volver donde mamá y tocar "toma", suena la melodía de felicitación. Los encargos van rotando: pan, leche, manzana, helado, agua.
+    - Practica pedir cosas, decir cómo se siente (profesora), avisar dolor (enfermera) y avisar hambre o sed (mamá).
+    - **El mapa es una versión simplificada del centro**, no un plano real: los lugares existen en Melipilla (Plaza de Armas, Catedral San José, Iglesia San Agustín, Hospital San José, Teatro Serrano, Bomberos, calles Serrano, Ortúzar y Vicuña Mackenna, entre otras), pero están ordenados en cuadras parejas para que sea fácil de recorrer. Si quieres que se parezca más a su barrio o agregar lugares que él conoce, dile a Claude qué hay y dónde.
+    - En el registro, cada respuesta queda como "juego melipilla: Panadero – pan" y cada encargo cumplido como completado.
   - **Rompecabezas:** se elige una imagen tocando su miniatura. Las imágenes vienen de tres lugares:
     1. **Carpeta `imagenes/`** (aparecen primero), cada una de **12 piezas**:
        - Forestín
